@@ -7,3 +7,7 @@ dist
 # committed. It lives outside this repository root today; the entry is here so
 # it stays excluded if the workspace layout changes.
 .freepi/
+
+# Playwright
+test-results/
+playwright-report/
