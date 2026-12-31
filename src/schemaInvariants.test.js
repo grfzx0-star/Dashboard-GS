@@ -395,3 +395,66 @@ describe('D10 — nothing arrives as VERIFIED', () => {
     expect(imported.state.evidence.filter((e) => e.state === 'VERIFIED')).toHaveLength(0);
   });
 });
+
+describe('D10 — import_reset does not become a general transition bypass', () => {
+  const ev = { id: 'e1', projectId: 'p1', title: 'A', state: 'PENDING_VERIFICATION', evidenceRef: '' };
+
+  it('rejects import_reset on any other transition', () => {
+    const r = validateSnapshot({
+      schemaVersion: 3,
+      projects: [{ id: 'p1', name: 'Alpha', createdAt: 1 }],
+      activeProjectId: 'p1',
+      evidence: [ev], tasks: [], research: [], newsItems: [],
+      verificationLogs: [{ id: 'l1', evidenceId: 'e1', from: 'ASSUMPTION', to: 'VERIFIED', timestamp: 1, event: 'import_reset' }],
+      settings: { language: 'en' },
+    });
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('INVALID_TRANSITION');
+  });
+
+  it('accepts import_reset only as VERIFIED -> PENDING_VERIFICATION', () => {
+    const r = validateSnapshot({
+      schemaVersion: 3,
+      projects: [{ id: 'p1', name: 'Alpha', createdAt: 1 }],
+      activeProjectId: 'p1',
+      evidence: [ev], tasks: [], research: [], newsItems: [],
+      verificationLogs: [{ id: 'l1', evidenceId: 'e1', from: 'VERIFIED', to: 'PENDING_VERIFICATION', timestamp: 1, event: 'import_reset', reason: 'import_reset', actor: 'import' }],
+      settings: { language: 'en' },
+    });
+    expect(r.ok).toBe(true);
+  });
+
+  it('rejects an import_reset that lacks the exact structure', () => {
+    const r = validateSnapshot({
+      schemaVersion: 3,
+      projects: [{ id: 'p1', name: 'Alpha', createdAt: 1 }],
+      activeProjectId: 'p1',
+      evidence: [ev], tasks: [], research: [], newsItems: [],
+      verificationLogs: [{ id: 'l1', evidenceId: 'e1', from: 'VERIFIED', to: 'PENDING_VERIFICATION', timestamp: 1, event: 'import_reset' }],
+      settings: { language: 'en' },
+    });
+    expect(r.ok).toBe(false);
+  });
+});
+
+describe('D10 — a second import cycle still works', () => {
+  const state = {
+    schemaVersion: 3,
+    projects: [{ id: 'p1', name: 'Alpha', createdAt: 1 }],
+    activeProjectId: 'p1',
+    evidence: [{ id: 'e1', projectId: 'p1', title: 'A', state: 'VERIFIED', evidenceRef: 'r' }],
+    tasks: [], research: [], newsItems: [],
+    verificationLogs: [],
+    settings: { language: 'en' },
+  };
+
+  it('export -> import -> export -> import keeps succeeding', () => {
+    const first = prepareImport(JSON.stringify(state));
+    expect(first.ok).toBe(true);
+    expect(first.state.verificationLogs.some((l) => l.event === 'import_reset')).toBe(true);
+
+    const second = prepareImport(JSON.stringify(first.state));
+    expect(second.ok).toBe(true);
+    expect(second.state.evidence.filter((e) => e.state === 'VERIFIED')).toHaveLength(0);
+  });
+});
