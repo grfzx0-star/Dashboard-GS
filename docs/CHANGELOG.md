@@ -1,20 +1,20 @@
 # Changelog
 
 Chronological record of Dashboard-GS changes, derived from the **merged** pull
-requests on `main`, verified against the GitHub API (27 merged pull requests:
-#1 … #28 without #25, which was closed without merge).
+requests on `main`, verified against the GitHub API (34 merged pull requests:
+#1 … #35 without #25, which was closed without merge).
 
 ## How to read this file
 
 - **Verified facts** — every entry was read from the GitHub API: pull request
   number, merge commit SHA, merged state. Nothing here is inferred.
 - **Ordering** — by pull request number, descending (not merge order: #28
-  merged before #27). 26 of the 27 merged pull requests landed on 2026-12-31;
+  merged before #27). 33 of the 34 merged pull requests landed on 2026-12-31;
   only #1 is from 2026-12-18, so a date sort would not describe the order the
   work arrived in.
 - **Original baseline** — `c253ad1` (merge of #26), when this changelog
   was initially prepared.
-- **Current baseline** — `90fd333` (merge of #27).
+- **Current baseline** — `3424848` (merge of #35).
 - **Status** — merged into `main` through PR #28.
 - **GitHub Releases** (`v1.0-rc` at `0e58a68`) are point-in-time snapshots,
   referenced here, not a substitute for history.
@@ -73,6 +73,13 @@ Tag `v1.0-rc` (prerelease) points at the merge commit of #23.
 
 ## After v1.0-rc
 
+- #35 `3424848` docs: ADR-001 — multi-agent framework selection deferred
+- #34 `7a2beeb` feat(phase2): task lifecycle — toggle, rename and delete
+- #33 `c1b623e` fix(import): refuse a file whose size cannot be read (fail closed)
+- #32 `2ff6c5f` feat(phase1): schema invariants — unique ids, project references, log shape
+- #31 `fe5c60d` fix(import): clear a stale preview and translate the replace warning
+- #30 `55de3b3` feat(phase0): import size guard and staged import with confirmation
+- #29 `3db2e21` fix(phase0): explicit error status, IndexedDB integration tests, docs sync
 - #28 `771adab` docs: reconcile the local archive and record the verified PR history
 - #27 `90fd333` fix(phase0): hydration lock and serialised mutations
 - #26 `c253ad1` feat(pwa): add manifest and icons so the app is installable
