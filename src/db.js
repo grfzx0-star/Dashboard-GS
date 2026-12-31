@@ -527,7 +527,10 @@ export function prepareImportedState(state) {
   });
 
   const newsItems = (Array.isArray(state.newsItems) ? state.newsItems : []).map((n) =>
-    n && n.verificationState === 'VERIFIED' ? { ...n, verificationState: 'PENDING_VERIFICATION' } : n
+    n && n.verificationState === 'VERIFIED'
+      // keep a trace of the demotion on the record itself (D10 audit trail)
+      ? { ...n, verificationState: 'PENDING_VERIFICATION', demotedFrom: 'VERIFIED', demotedAt: now }
+      : n
   );
 
   const verificationLogs = [

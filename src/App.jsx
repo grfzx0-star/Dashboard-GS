@@ -5,7 +5,7 @@ import { createT } from './i18n.js';
 import { applyStagedImport, bindStagingFileReader, checkImportSize, summarizeImport } from './importHandler.js';
 import { StatCard } from './ui/badges.jsx';
 import { useWorkspace } from './hooks/useWorkspace.js';
-import { download } from './utils.js';
+import { download, revisionOf } from './utils.js';
 import { OverviewTab } from './tabs/OverviewTab.jsx';
 import { ProjectsTab } from './tabs/ProjectsTab.jsx';
 import { EvidenceTab } from './tabs/EvidenceTab.jsx';
@@ -85,7 +85,7 @@ export default function App() {
     setImportMessage('');
     const reader = bindStagingFileReader(new FileReader(), {
       setError,
-      onStaged: (state) => setStaged({ state, summary: summarizeImport(state), baseRevision: typeof snapshot.revision === 'number' ? snapshot.revision : 0 }),
+      onStaged: (state) => setStaged({ state, summary: summarizeImport(state), baseRevision: revisionOf(snapshot) }),
     });
     reader.readAsText(file);
   }

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { initialSnapshot, validateSnapshot, loadOrMigrate, saveState, saveStateIfRevision } from '../db.js';
-import { commitWithPersistence } from '../persistence.js';
 import { createMutationQueue } from '../mutationQueue.js';
 import { writeBlockedReason } from '../workspaceGuards.js';
 
