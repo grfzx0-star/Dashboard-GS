@@ -1,20 +1,20 @@
 # Changelog
 
 Chronological record of Dashboard-GS changes, derived from the **merged** pull
-requests on `main`, verified against the GitHub API (41 merged pull requests:
-#1 … #42 without #25, which was closed without merge).
+requests on `main`, verified against the GitHub API (47 merged pull requests:
+#1 … #48 without #25, which was closed without merge).
 
 ## How to read this file
 
 - **Verified facts** — every entry was read from the GitHub API: pull request
   number, merge commit SHA, merged state. Nothing here is inferred.
 - **Ordering** — by pull request number, descending (not merge order: #28
-  merged before #27). 40 of the 41 merged pull requests landed on 2026-12-31;
+  merged before #27). 46 of the 47 merged pull requests landed on 2026-12-31;
   only #1 is from 2026-12-18, so a date sort would not describe the order the
   work arrived in.
 - **Original baseline** — `c253ad1` (merge of #26), when this changelog
   was initially prepared.
-- **Current baseline** — `dd3b15e` (merge of #42).
+- **Current baseline** — `1682301` (merge of #48).
 - **Status** — merged into `main` through PR #28.
 - **GitHub Releases** (`v1.0-rc` at `0e58a68`) are point-in-time snapshots,
   referenced here, not a substitute for history.
@@ -73,6 +73,12 @@ Tag `v1.0-rc` (prerelease) points at the merge commit of #23.
 
 ## After v1.0-rc
 
+- #48 `1682301` fix(import): normalise a missing revision at staging — legacy workspace case
+- #47 `470b225` fix(r03): pin the revision at import preview; validate the migration re-read
+- #46 `e5bc82c` fix(import): unique id per import_reset entry
+- #45 `867888d` fix(import): narrow the import_reset exemption to VERIFIED -> PENDING_VERIFICATION
+- #44 `4c7a500` fix(import): D10 — nothing arrives as VERIFIED (R-03 CAS on commit and migration)
+- #43 `d9177b6` chore: rename the legacy helper, refresh the changelog (#36-#42)
 - #42 `dd3b15e` fix(d8a): upgrade safety — a stored legacy log never resets the workspace
 - #41 `eb817f5` fix(d8a+r03): trusted legacy exemption + atomic compare-and-set writes
 - #40 `53b2556` fix(d8a): DEMO_DATA is a terminal state, with a compatibility path for old logs
