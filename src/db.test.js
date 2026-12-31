@@ -17,6 +17,7 @@ import {
   appendVerificationLog,
   applyTransition,
   loadRaw,
+  migrateSnapshot,
   CORRUPT_BACKUP_KEY,
 } from './db.js';
 
@@ -46,10 +47,10 @@ function validSnapshot() {
 }
 
 describe('schema constants', () => {
-  it('exposes a coherent v2 schema', () => {
+  it('exposes a coherent v3 schema', () => {
     expect(DB_NAME).toBe('DashboardGS_DIMA_DB');
     expect(DB_VERSION).toBe(2);
-    expect(SCHEMA_VERSION).toBe(2);
+    expect(SCHEMA_VERSION).toBe(3);
     expect(STORE).toBe('workspace_state');
     expect(KEY).toBe('primary_snapshot');
   });
@@ -180,6 +181,69 @@ describe('initialSnapshot + validateSnapshot', () => {
     s.projects.push({ id: 'p1', name: 'Alpha' });
     s.research.push({ id: 'r1', projectId: 'p1', title: '[2026-12-30] Legacy item' });
     expect(validateSnapshot(s)).toEqual({ ok: true });
+  });
+});
+
+describe('newsItems (schema v3)', () => {
+  function newsSnapshot(item) {
+    const s = initialSnapshot();
+    s.projects.push({ id: 'p1', name: 'Alpha' });
+    s.newsItems.push(item);
+    return s;
+  }
+
+  it('initialSnapshot contains an empty newsItems array', () => {
+    expect(Array.isArray(initialSnapshot().newsItems)).toBe(true);
+    expect(initialSnapshot().newsItems).toHaveLength(0);
+  });
+
+  it('rejects a news item without projectId', () => {
+    const s = newsSnapshot({ id: 'n1', projectId: '', title: 'X', verificationState: 'DEMO_DATA' });
+    expect(validateSnapshot(s).ok).toBe(false);
+  });
+
+  it('rejects a news item without a title', () => {
+    const s = newsSnapshot({ id: 'n1', projectId: 'p1', title: '   ', verificationState: 'DEMO_DATA' });
+    expect(validateSnapshot(s).ok).toBe(false);
+  });
+
+  it('rejects a news item with an unknown verificationState', () => {
+    const s = newsSnapshot({ id: 'n1', projectId: 'p1', title: 'X', verificationState: 'NOPE' });
+    expect(validateSnapshot(s).ok).toBe(false);
+  });
+
+  it('rejects VERIFIED news without evidenceRef', () => {
+    const s = newsSnapshot({ id: 'n1', projectId: 'p1', title: 'X', verificationState: 'VERIFIED', evidenceRef: '' });
+    expect(validateSnapshot(s).ok).toBe(false);
+  });
+
+  it('accepts VERIFIED news with an evidenceRef', () => {
+    const s = newsSnapshot({
+      id: 'n1', projectId: 'p1', title: 'X', verificationState: 'VERIFIED', evidenceRef: 'https://example.com/a',
+    });
+    expect(validateSnapshot(s)).toEqual({ ok: true });
+  });
+
+  it('accepts a DEMO_DATA news item with an empty evidenceRef', () => {
+    const s = newsSnapshot({
+      id: 'n1', projectId: 'p1', title: 'X', verificationState: 'DEMO_DATA', evidenceRef: '',
+    });
+    expect(validateSnapshot(s)).toEqual({ ok: true });
+  });
+});
+
+describe('migrateSnapshot (v2 -> v3)', () => {
+  it('adds newsItems to a v2 snapshot', () => {
+    const v2 = { schemaVersion: 2, projects: [], activeProjectId: null, evidence: [], tasks: [], research: [], verificationLogs: [], settings: { language: 'en', theme: 'light' } };
+    const migrated = migrateSnapshot(v2);
+    expect(migrated.schemaVersion).toBe(3);
+    expect(migrated.newsItems).toEqual([]);
+    expect(validateSnapshot(migrated)).toEqual({ ok: true });
+  });
+
+  it('leaves a v3 snapshot untouched', () => {
+    const v3 = initialSnapshot();
+    expect(migrateSnapshot(v3)).toBe(v3);
   });
 });
 

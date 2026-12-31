@@ -2,7 +2,7 @@ export const DB_NAME = 'DashboardGS_DIMA_DB';
 export const DB_VERSION = 2;
 export const STORE = 'workspace_state';
 export const KEY = 'primary_snapshot';
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export const VERIFICATION_STATES = [
   'VERIFIED',
@@ -43,6 +43,7 @@ export function initialSnapshot() {
     evidence: [],
     tasks: [],
     research: [],
+    newsItems: [],
     verificationLogs: [],
     settings: { language: 'en', theme: 'light' },
   };
@@ -53,7 +54,7 @@ export function validateSnapshot(obj) {
   if (obj.schemaVersion !== SCHEMA_VERSION) {
     return { ok: false, reason: `schemaVersion must be ${SCHEMA_VERSION}` };
   }
-  for (const f of ['projects', 'evidence', 'tasks', 'research', 'verificationLogs']) {
+  for (const f of ['projects', 'evidence', 'tasks', 'research', 'newsItems', 'verificationLogs']) {
     if (!Array.isArray(obj[f])) return { ok: false, reason: `${f} must be array` };
   }
   if (!obj.settings || typeof obj.settings !== 'object') {
@@ -62,7 +63,7 @@ export function validateSnapshot(obj) {
   if (!['en', 'de', 'ar'].includes(obj.settings.language)) {
     return { ok: false, reason: 'invalid language' };
   }
-  for (const f of ['evidence', 'tasks', 'research']) {
+  for (const f of ['evidence', 'tasks', 'research', 'newsItems']) {
     for (const r of obj[f]) {
       if (typeof r.projectId !== 'string' || !r.projectId) {
         return { ok: false, reason: `${f} record missing projectId` };
@@ -72,6 +73,17 @@ export function validateSnapshot(obj) {
   for (const e of obj.evidence) {
     if (!VERIFICATION_STATES.includes(e.state)) {
       return { ok: false, reason: `invalid verification state ${e.state}` };
+    }
+  }
+  for (const n of obj.newsItems) {
+    if (typeof n.title !== 'string' || !n.title.trim()) {
+      return { ok: false, reason: 'news item missing title' };
+    }
+    if (!VERIFICATION_STATES.includes(n.verificationState)) {
+      return { ok: false, reason: `invalid news verificationState ${n.verificationState}` };
+    }
+    if (n.verificationState === 'VERIFIED' && !(n.evidenceRef || '').trim()) {
+      return { ok: false, reason: 'VERIFIED news item requires a non-empty evidenceRef' };
     }
   }
   return { ok: true };
@@ -150,6 +162,22 @@ export async function loadRaw(key) {
   }
 }
 
+/**
+ * Upgrade an older stored snapshot to the current schema.
+ * v2 -> v3: adds the `newsItems` collection (F-DATA-2).
+ */
+export function migrateSnapshot(obj) {
+  if (!obj || typeof obj !== 'object') return obj;
+  if (obj.schemaVersion === 2) {
+    return {
+      ...obj,
+      schemaVersion: SCHEMA_VERSION,
+      newsItems: Array.isArray(obj.newsItems) ? obj.newsItems : [],
+    };
+  }
+  return obj;
+}
+
 export async function loadOrMigrate() {
   let existing;
   try {
@@ -164,8 +192,18 @@ export async function loadOrMigrate() {
 
   if (!existing) return initialSnapshot();
 
-  const check = validateSnapshot(existing);
-  if (check.ok) return existing;
+  const current = migrateSnapshot(existing);
+  const check = validateSnapshot(current);
+  if (check.ok) {
+    if (current !== existing) {
+      try {
+        await saveState(current);
+      } catch (err) {
+        console.warn('Failed to persist migrated snapshot:', err);
+      }
+    }
+    return current;
+  }
 
   console.warn('Existing snapshot invalid:', check.reason);
   // F-DATA-1: preserve the discarded record before resetting.
