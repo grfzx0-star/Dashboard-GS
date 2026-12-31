@@ -134,3 +134,14 @@ No open finding remains inside this repository.
 ---
 
 Dashboard-GS — DIMA AI & Project Intelligence
+
+## 9. Evidence limits at cycle close (2026-12-31)
+
+| Statement | Status |
+| --- | --- |
+| Consistency review of D8a / D10 / R-03 | PARTIAL — spot check of the write paths, not every rule × path |
+| Reviewer independence | reviews by an external assistant + gh; not an independent human auditor |
+| `newsItems[].demotedFrom` / `demotedAt` | descriptive note, not a tamper-proof audit trail — a forged value in an imported file is kept, and a later demotion overwrites the date |
+| R-03 closure | two Playwright e2e tests cover **sequential** writes from two tabs, not simultaneous ones; run locally and green in CI |
+| Agent output -> Dashboard-GS | not permitted by policy while the Proposal Path is unimplemented; this is a documented rule, not a check the code enforces |
+| `updateEvidence` and a VERIFIED record | `updateEvidence()` keeps a `VERIFIED` record `VERIFIED` after its `title` or `evidenceRef` is changed — the UI-level guard has not been audited. **Open item, no code change made.** |
