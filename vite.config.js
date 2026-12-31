@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Dev-only: let Vite's HMR websocket through the CSP declared in index.html.
@@ -30,7 +30,12 @@ function swManifestPlugin() {
     closeBundle() {
       const outDir = 'dist';
       const assets = readdirSync(join(outDir, 'assets')).map((f) => `/assets/${f}`);
-      const precache = ['/', '/index.html', ...assets];
+      // The installable-PWA shell: manifest and icons live in public/ and are
+      // copied verbatim into dist/.
+      const icons = existsSync(join(outDir, 'icons'))
+        ? readdirSync(join(outDir, 'icons')).map((f) => `/icons/${f}`)
+        : [];
+      const precache = ['/', '/index.html', '/manifest.webmanifest', ...icons, ...assets];
       const version = Date.now().toString(36);
       const swPath = join(outDir, 'sw.js');
       let sw = readFileSync(swPath, 'utf8');
