@@ -56,5 +56,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     setupFiles: ['./src/test-setup.js'],
+    // Playwright specs are not unit tests — they run through playwright test.
+    exclude: ['node_modules/**', 'e2e/**', 'dist/**'],
   },
 });
