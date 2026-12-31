@@ -26,7 +26,7 @@ Status vocabulary:
 | AUD-12-01 | Date validation | P2 | closed | `083fe12` | `isValidPublishedAt()` — month 01–12, day checked against month length including leap years; used by `validateSnapshot` and `migrateLegacyNews`; 6 tests (`2026-99`, `2026-02-31`, `2026-13-40` rejected) |
 | AUD-12-02 | Dedupe by ID only | P2 | closed | `7da3170` | `newsIdentity(projectId, url, headline)` + `knownContent` set; test *deduplicates by content when the ids differ* |
 | AUD-12-03 | djb2 collision | P2 | closed | `7da3170` | `stableNewsId()` = djb2 + FNV-1a → `news-auto-<djb2>-<fnv1a>` (~64 bit); test asserts the id shape |
-| AUD-12-04 | Integration tests | P2 | closed | `e54931b` | Pipeline extracted as `prepareImport()` and used by `importJson()`; 4 tests cover malformed JSON, invalid snapshot, v2-with-legacy-news, v3 passthrough. End-to-end over IndexedDB covered by the `loadOrMigrate` test. |
+| AUD-12-04 | Integration tests | P2 | closed | `e54931b` | Pipeline extracted as `prepareImport()` and used by `importJson()`; 4 tests cover malformed JSON, invalid snapshot, v2-with-legacy-news, v3 passthrough. The IndexedDB integration test runs through `loadOrMigrate()`. No browser-level end-to-end test exists. |
 | AUD-12-05 | ID type inconsistency | P2 | closed | `7da3170` | `known` compares `String(n.id)`; test *treats a numeric id and its string form as the same record* |
 
 Scope note: the pipeline called by the React handler is fully unit-tested
@@ -70,10 +70,10 @@ the documentation patch that accompanies this register.
 
 ## 5. G-1 … G-6
 
-Governance / repository items. G-5 and G-6 are settled; G-1 … G-4 are **not
-findings against the Dashboard-GS code** — they are external multi-harness research
-items tracked outside this repository and are recorded here only so the register is
-complete.
+Governance / repository items. G-6 is settled; G-5 remains open. G-1 … G-4 are
+**not findings against the Dashboard-GS code** — they are external multi-harness
+research items tracked outside this repository and are recorded here only so the
+register is complete.
 
 | ID | Definition | Status | Evidence |
 | --- | --- | --- | --- |
@@ -81,7 +81,7 @@ complete.
 | G-2 | External multi-harness research — outside Dashboard-GS code scope | UNDEFINED IN REPO | No in-repo definition; no closure criteria supplied |
 | G-3 | External multi-harness research — outside Dashboard-GS code scope | UNDEFINED IN REPO | No in-repo definition; no closure criteria supplied |
 | G-4 | External multi-harness research — outside Dashboard-GS code scope | UNDEFINED IN REPO | No in-repo definition; no closure criteria supplied |
-| G-5 | Repository badge documentation state | open (tracked) | PR #2 `docs: normalize repository badge` is still open. Documentation-only change; it does not block or disable anything. |
+| G-5 | Repository badge documentation state | **open** | PR #2 `docs: normalize repository badge` is still open and **not mergeable**: GitHub reports `mergeable = CONFLICTING`, `mergeStateStatus = DIRTY`. The branch touches `README.md`, which also changed on `main` in `c9bc470` ("Add repository identity badge to README"), so the branch needs a rebase before it can be merged. Documentation-only change; it does not block the audit cycle. |
 | G-6 | CI / branch protection | closed | GitHub Actions workflow `.github/workflows/ci.yml` is active and branch protection has been in place since PR #4 |
 
 G-1 … G-4 stay `UNDEFINED IN REPO` until closure criteria are supplied from outside
@@ -103,6 +103,10 @@ All commands were run in `pwa/` on 2026-12-31.
 | Audit (prod) | `npm audit --omit=dev` | 0 vulnerabilities |
 | Working tree | `git status --short --branch` | clean, `master...origin/main` |
 
+The same three steps (`npm ci`, `npm test`, `npm run build`) run in CI via
+`.github/workflows/ci.yml`; the check on the pull request for this documentation
+branch is green.
+
 Not covered by this evidence:
 
 - Browser-driven end-to-end run (no Playwright/CDP harness executed in this pass).
@@ -115,7 +119,7 @@ Not covered by this evidence:
 
 1. **F-ARCH-1** — split `src/App.jsx` into smaller components and hooks.
 2. **C-3 test gap** — add an automated test for the `public/sw.js` paths.
-3. **G-5** — merge or close PR #2 (documentation badge only).
+3. **G-5** — rebase PR #2 onto `main` to resolve the `README.md` conflict, then merge or close it.
 4. **G-1 … G-4** — external multi-harness research, tracked outside this repository.
 
 ---
