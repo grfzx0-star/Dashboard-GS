@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "Dashboard-GS",
+  "short_name": "Dashboard-GS",
+  "description": "Local-first dashboard for AI research, project intelligence, evidence verification, and governance.",
+  "lang": "en",
+  "dir": "auto",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#0F172A",
+  "background_color": "#0F172A",
+  "icons": [
+    {
+      "src": "/icons/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
