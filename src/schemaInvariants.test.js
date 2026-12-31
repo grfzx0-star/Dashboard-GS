@@ -458,3 +458,36 @@ describe('D10 — a second import cycle still works', () => {
     expect(second.state.evidence.filter((e) => e.state === 'VERIFIED')).toHaveLength(0);
   });
 });
+
+describe('D10 — repeated restore cycles keep working', () => {
+  const base = {
+    schemaVersion: 3,
+    projects: [{ id: 'p1', name: 'Alpha', createdAt: 1 }],
+    activeProjectId: 'p1',
+    evidence: [{ id: 'e1', projectId: 'p1', title: 'A', state: 'VERIFIED', evidenceRef: 'r' }],
+    tasks: [], research: [], newsItems: [],
+    verificationLogs: [],
+    settings: { language: 'en' },
+  };
+
+  it('export -> import -> re-verify -> export -> import -> re-verify -> export -> import', () => {
+    const first = prepareImport(JSON.stringify(base));
+    expect(first.ok).toBe(true);
+
+    // the user verifies the record again
+    const reverified = {
+      ...first.state,
+      evidence: [{ ...first.state.evidence[0], state: 'VERIFIED', evidenceRef: 'EVD-2' }],
+    };
+
+    const second = prepareImport(JSON.stringify(reverified));
+    expect(second.ok).toBe(true);
+
+    const third = prepareImport(JSON.stringify(second.state));
+    expect(third.ok).toBe(true);
+
+    // every reset got its own id
+    const ids = third.state.verificationLogs.map((l) => l.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
