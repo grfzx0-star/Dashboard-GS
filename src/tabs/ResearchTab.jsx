@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { filterByProject } from '../db.js';
 import { newId, safeHref } from '../utils.js';
+import { validateResearchInput } from '../research.js';
 
 export function ResearchTab({ snapshot, t, mutate, setError, activeProject }) {
   const [draft, setDraft] = useState('');
@@ -16,6 +17,11 @@ export function ResearchTab({ snapshot, t, mutate, setError, activeProject }) {
     if (!headline) return;
     const date = draftDate.trim();
     const url = draftUrl.trim();
+    const check = validateResearchInput({ date, url });
+    if (!check.ok) {
+      setError(check.reason);
+      return;
+    }
     let source = '';
     try {
       if (url) source = new URL(url).hostname.replace(/^www\./, '');
