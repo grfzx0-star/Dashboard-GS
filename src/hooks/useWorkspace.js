@@ -137,7 +137,7 @@ export function useWorkspace() {
   }).catch((err) => {
     setError(`Save failed: ${err && err.message ? err.message : err}`);
     return false;
-  }), [blockedReason, persist]);
+  }), [blockedReason]);
 
   return { snapshot, status, loadFailed, error, setError, commit, mutate };
 }
