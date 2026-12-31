@@ -230,6 +230,36 @@ describe('newsItems (schema v3)', () => {
     });
     expect(validateSnapshot(s)).toEqual({ ok: true });
   });
+
+  it('rejects a javascript: url', () => {
+    const s = newsSnapshot({
+      id: 'n1', projectId: 'p1', title: 'X', verificationState: 'DEMO_DATA',
+      url: 'javascript:alert(1)',
+    });
+    expect(validateSnapshot(s).ok).toBe(false);
+  });
+
+  it('rejects a malformed url', () => {
+    const s = newsSnapshot({
+      id: 'n1', projectId: 'p1', title: 'X', verificationState: 'DEMO_DATA', url: 'not a url',
+    });
+    expect(validateSnapshot(s).ok).toBe(false);
+  });
+
+  it('rejects a malformed publishedAt', () => {
+    const s = newsSnapshot({
+      id: 'n1', projectId: 'p1', title: 'X', verificationState: 'DEMO_DATA', publishedAt: 'December 30',
+    });
+    expect(validateSnapshot(s).ok).toBe(false);
+  });
+
+  it('accepts a valid https url and ISO date', () => {
+    const s = newsSnapshot({
+      id: 'n1', projectId: 'p1', title: 'X', verificationState: 'DEMO_DATA',
+      url: 'https://www.reuters.com/business/x', publishedAt: '2026-12-30',
+    });
+    expect(validateSnapshot(s)).toEqual({ ok: true });
+  });
 });
 
 describe('migrateSnapshot (v2 -> v3)', () => {

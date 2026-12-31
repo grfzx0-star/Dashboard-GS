@@ -85,6 +85,20 @@ export function validateSnapshot(obj) {
     if (n.verificationState === 'VERIFIED' && !(n.evidenceRef || '').trim()) {
       return { ok: false, reason: 'VERIFIED news item requires a non-empty evidenceRef' };
     }
+    if (n.url) {
+      if (typeof n.url !== 'string') return { ok: false, reason: 'news url must be a string' };
+      try {
+        const parsed = new URL(n.url);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          return { ok: false, reason: `news url scheme not allowed: ${parsed.protocol}` };
+        }
+      } catch {
+        return { ok: false, reason: 'news url is not a valid URL' };
+      }
+    }
+    if (n.publishedAt && !/^\d{4}-\d{2}(-\d{2})?$/.test(String(n.publishedAt))) {
+      return { ok: false, reason: 'news publishedAt must be YYYY-MM or YYYY-MM-DD' };
+    }
   }
   return { ok: true };
 }
