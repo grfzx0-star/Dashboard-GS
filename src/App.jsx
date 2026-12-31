@@ -35,6 +35,7 @@ function download(filename, text, mime = 'text/plain;charset=utf-8') {
 export default function App() {
   const [snapshot, setSnapshot] = useState(initialSnapshot);
   const [status, setStatus] = useState('hydrating');
+  const [loadFailed, setLoadFailed] = useState(false);
   const [error, setError] = useState('');
   const [tab, setTab] = useState('overview');
   const [draft, setDraft] = useState('');
@@ -55,6 +56,7 @@ export default function App() {
       })
       .catch((err) => {
         if (!alive) return;
+        setLoadFailed(true);
         setError(`Load failed: ${err && err.message ? err.message : err}`);
         setStatus('ready');
       });
@@ -62,6 +64,10 @@ export default function App() {
   }, []);
 
   async function commit(next) {
+    if (loadFailed) {
+      setError('Storage is unreadable — saving is disabled to protect existing data.');
+      return false;
+    }
     const check = validateSnapshot(next);
     if (!check.ok) {
       setError(`Snapshot rejected: ${check.reason}`);

@@ -305,4 +305,23 @@ describe('IndexedDB persistence (fake-indexeddb)', () => {
       spy.mockRestore();
     }
   });
+
+  it('loadOrMigrate throws when IndexedDB cannot be read (F-DATA-1b)', async () => {
+    const realOpen = indexedDB.open.bind(indexedDB);
+    const spy = vi.spyOn(indexedDB, 'open').mockImplementation(() => {
+      const fake = { error: new Error('read blocked') };
+      setTimeout(() => { if (fake.onerror) fake.onerror(); }, 0);
+      return fake;
+    });
+
+    try {
+      await expect(loadOrMigrate()).rejects.toThrow(/refusing to reset/);
+      spy.mockRestore();
+      // a subsequent healthy read must still see whatever was stored before
+      expect(await loadState()).toBe(null);
+      expect(typeof realOpen).toBe('function');
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });

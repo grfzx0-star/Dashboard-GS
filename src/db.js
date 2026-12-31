@@ -156,7 +156,10 @@ export async function loadOrMigrate() {
     existing = await loadState();
   } catch (err) {
     console.warn('Failed to load state:', err);
-    return initialSnapshot();
+    // F-DATA-1b: cannot distinguish "empty" from "unreadable" — refuse to reset
+    throw new Error(
+      `loadOrMigrate: failed to read state (${err && err.message ? err.message : err}); refusing to reset`,
+    );
   }
 
   if (!existing) return initialSnapshot();
