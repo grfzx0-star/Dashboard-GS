@@ -8,7 +8,7 @@ export function AiNewsTab({ snapshot, t, mutate, setError, activeProject }) {
   const [draftDate, setDraftDate] = useState('');
   const [draftUrl, setDraftUrl] = useState('');
 
-  function addNews() {
+  async function addNews() {
     if (!activeProject) {
       setError(t('noProject'));
       return;
@@ -22,7 +22,7 @@ export function AiNewsTab({ snapshot, t, mutate, setError, activeProject }) {
     } catch {
       source = '';
     }
-    mutate((s) => ({
+    const ok = await mutate((s) => ({
       ...s,
       newsItems: [
         ...s.newsItems,
@@ -40,9 +40,11 @@ export function AiNewsTab({ snapshot, t, mutate, setError, activeProject }) {
         },
       ],
     }));
-    setDraft('');
-    setDraftUrl('');
-    setDraftDate('');
+    if (ok) {
+      setDraft('');
+      setDraftUrl('');
+      setDraftDate('');
+    }
   }
 
   return (

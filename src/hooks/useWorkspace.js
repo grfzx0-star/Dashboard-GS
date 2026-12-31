@@ -80,10 +80,19 @@ export function useWorkspace() {
    * Apply a change against the newest snapshot.
    * `updater(snapshot)` returns the next snapshot, or a falsy value to abort.
    */
-  const mutate = useCallback((updater) => queueRef.current(() => {
+  const mutate = useCallback((updater) => queueRef.current(async () => {
     const blocked = blockedReason();
     if (blocked) { setError(blocked); return false; }
-    const next = updater(latestRef.current);
+    // R-03: another tab may have written since we last read. Refresh from
+    // IndexedDB so the updater is applied to the newest stored snapshot.
+    let base = latestRef.current;
+    try {
+      base = await loadOrMigrate();
+      latestRef.current = base;
+    } catch {
+      // storage unreadable — fall back to the in-memory snapshot
+    }
+    const next = updater(base);
     if (!next) return false;
     return persist(next);
   }).catch((err) => {

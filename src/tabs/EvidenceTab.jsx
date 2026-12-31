@@ -16,22 +16,24 @@ export function EvidenceTab({ snapshot, t, mutate, setError, activeProject }) {
   const [editTitle, setEditTitle] = useState('');
   const [editRef, setEditRef] = useState('');
 
-  function addEvidence() {
+  async function addEvidence() {
     if (!activeProject) {
       setError(t('noProject'));
       return;
     }
     const text = draft.trim();
     if (!text) return;
-    mutate((s) => ({
+    const ok = await mutate((s) => ({
       ...s,
       evidence: [
         ...s.evidence,
         { id: newId(), projectId: activeProject.id, title: text, state: 'PENDING_VERIFICATION', evidenceRef: draftRef.trim() },
       ],
     }));
-    setDraft('');
-    setDraftRef('');
+    if (ok) {
+      setDraft('');
+      setDraftRef('');
+    }
   }
 
   function transition(evidenceId, to) {

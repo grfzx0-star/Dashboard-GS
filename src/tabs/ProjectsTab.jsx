@@ -4,16 +4,16 @@ import { newId } from '../utils.js';
 export function ProjectsTab({ snapshot, t, mutate }) {
   const [draft, setDraft] = useState('');
 
-  function addProject() {
+  async function addProject() {
     const name = draft.trim();
     if (!name) return;
     const project = { id: newId(), name, createdAt: Date.now() };
-    mutate((s) => ({
+    const ok = await mutate((s) => ({
       ...s,
       projects: [...s.projects, project],
       activeProjectId: s.activeProjectId || project.id,
     }));
-    setDraft('');
+    if (ok) setDraft('');
   }
 
   return (

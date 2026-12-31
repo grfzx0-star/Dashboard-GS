@@ -10,21 +10,21 @@ export function TasksTab({ snapshot, t, mutate, setError, activeProject }) {
 
   const progress = taskProgress(snapshot, snapshot.activeProjectId);
 
-  function addTask() {
+  async function addTask() {
     if (!activeProject) {
       setError(t('noProject'));
       return;
     }
     const text = draft.trim();
     if (!text) return;
-    mutate((s) => ({
+    const ok = await mutate((s) => ({
       ...s,
       tasks: [
         ...s.tasks,
         { id: newId(), projectId: activeProject.id, title: text, done: false },
       ],
     }));
-    setDraft('');
+    if (ok) setDraft('');
   }
 
   function startEdit(task) {
