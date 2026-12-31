@@ -6,6 +6,7 @@ import {
   validateTransition,
   applyTransition,
   filterByProject,
+  prepareImport,
   loadOrMigrate,
   saveState,
 } from './db.js';
@@ -196,19 +197,12 @@ export default function App() {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      let parsed;
-      try {
-        parsed = JSON.parse(String(reader.result));
-      } catch {
-        setError('Invalid JSON: import rejected.');
+      const result = prepareImport(reader.result);
+      if (!result.ok) {
+        setError(result.reason);
         return;
       }
-      const check = validateSnapshot(parsed);
-      if (!check.ok) {
-        setError(`Invalid snapshot: ${check.reason}`);
-        return;
-      }
-      commit(parsed);
+      commit(result.state);
     };
     reader.readAsText(file);
     event.target.value = '';

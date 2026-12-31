@@ -105,8 +105,8 @@ export function validateSnapshot(obj) {
         return { ok: false, reason: 'news url is not a valid URL' };
       }
     }
-    if (n.publishedAt && !/^\d{4}-\d{2}(-\d{2})?$/.test(String(n.publishedAt))) {
-      return { ok: false, reason: 'news publishedAt must be YYYY-MM or YYYY-MM-DD' };
+    if (n.publishedAt && !isValidPublishedAt(String(n.publishedAt))) {
+      return { ok: false, reason: 'news publishedAt must be a valid YYYY-MM or YYYY-MM-DD date' };
     }
   }
   return { ok: true };
@@ -201,6 +201,131 @@ export function migrateSnapshot(obj) {
   return obj;
 }
 
+function hostOf(url) {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+    return u.hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
+
+const DATE_RE = /^\d{4}-(\d{2})(?:-(\d{2}))?$/;
+
+/**
+ * Strict calendar check for `publishedAt`. The shape `YYYY-MM(-DD)` is not
+ * enough — 2026-99, 2026-13-40 and 2026-02-31 must be rejected.
+ */
+export function isValidPublishedAt(value) {
+  if (typeof value !== 'string') return false;
+  const s = value.trim();
+  const m = DATE_RE.exec(s);
+  if (!m) return false;
+  const year = Number(s.slice(0, 4));
+  const month = Number(m[1]);
+  if (month < 1 || month > 12) return false;
+  if (m[2] === undefined) return true; // YYYY-MM
+  const day = Number(m[2]);
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return day >= 1 && day <= daysInMonth;
+}
+
+/**
+ * Deterministic fallback id so a record without an id migrates exactly once.
+ * Two independent 32-bit hashes (djb2 + FNV-1a) are concatenated → ~64-bit space
+ * (AUD-12-03: a single 32-bit djb2 had a birthday bound of only ~54k records).
+ */
+function stableNewsId(projectId, headline, url) {
+  const basis = `${projectId || ''}|${headline}|${url}`;
+  let d = 5381;
+  let f = 0x811c9dc5;
+  for (let i = 0; i < basis.length; i += 1) {
+    const c = basis.charCodeAt(i);
+    d = ((d << 5) + d + c) >>> 0;
+    f = Math.imul(f ^ c, 0x01000193) >>> 0;
+  }
+  return `news-auto-${d.toString(36)}-${f.toString(36)}`;
+}
+
+/** Content identity used for de-duplication (AUD-12-02): project + url + headline. */
+function newsIdentity(projectId, url, headline) {
+  return `${projectId || ''}|${String(url || '').trim().toLowerCase()}|${String(headline || '').trim().toLowerCase()}`;
+}
+
+/**
+ * F-DATA-3 / PR #12: lift structured legacy news out of `research` into `newsItems`.
+ *
+ * - only records that already carry `headline` + a valid http(s) `url`
+ * - idempotent: a record whose id already exists in `newsItems` is skipped
+ * - the original `research` records are kept untouched
+ * - `verificationState` is always DEMO_DATA and `evidenceRef` stays empty,
+ *   so the VERIFIED rule (VERIFIED => evidenceRef) is never bypassed
+ */
+export function migrateLegacyNews(state) {
+  if (!state || !Array.isArray(state.research) || !Array.isArray(state.newsItems)) return state;
+  // ids are compared as strings (AUD-12-05) and content identity is tracked too
+  const known = new Set(state.newsItems.map((n) => (n && n.id != null ? String(n.id) : '')));
+  const knownContent = new Set(
+    state.newsItems.map((n) => newsIdentity(n && n.projectId, n && n.url, n && n.title)),
+  );
+  const additions = [];
+
+  for (const r of state.research) {
+    if (!r || typeof r !== 'object') continue;
+    const isNews = r.kind === 'news' || (typeof r.headline === 'string' && typeof r.url === 'string');
+    if (!isNews) continue;
+
+    const url = typeof r.url === 'string' ? r.url.trim() : '';
+    if (!hostOf(url)) continue; // invalid or non-http(s) url → not migrated
+    const date = typeof r.date === 'string' && isValidPublishedAt(r.date) ? r.date.trim() : '';
+    const headline = (r.headline || r.title || '').trim();
+    if (!headline) continue;
+
+    // Deterministic id: an existing id is used as-is, otherwise the id is
+    // derived from the record content so a second run cannot duplicate it.
+    const id = r.id ? String(r.id) : stableNewsId(r.projectId, headline, url);
+    if (known.has(id)) continue;
+    const identity = newsIdentity(r.projectId, url, headline);
+    if (knownContent.has(identity)) continue; // same news under a different id
+
+    known.add(id);
+    knownContent.add(identity);
+    additions.push({
+      id,
+      projectId: r.projectId,
+      title: headline,
+      source: r.source || hostOf(url),
+      publishedAt: date,
+      summary: r.content || '',
+      url,
+      category: r.category || 'AI',
+      verificationState: 'DEMO_DATA',
+      evidenceRef: '',
+    });
+  }
+
+  if (additions.length === 0) return state;
+  return { ...state, newsItems: [...state.newsItems, ...additions] };
+}
+
+/**
+ * AUD-12-04: the whole import pipeline as a pure function so the `importJson()`
+ * handler can be covered by a unit test (parse → migrate v2 → migrate news → validate).
+ */
+export function prepareImport(text) {
+  let parsed;
+  try {
+    parsed = JSON.parse(String(text));
+  } catch {
+    return { ok: false, reason: 'Invalid JSON: import rejected.' };
+  }
+  const migrated = migrateLegacyNews(migrateSnapshot(parsed));
+  const check = validateSnapshot(migrated);
+  if (!check.ok) return { ok: false, reason: `Invalid snapshot: ${check.reason}` };
+  return { ok: true, state: migrated };
+}
+
 export async function loadOrMigrate() {
   let existing;
   try {
@@ -215,7 +340,7 @@ export async function loadOrMigrate() {
 
   if (!existing) return initialSnapshot();
 
-  const current = migrateSnapshot(existing);
+  const current = migrateLegacyNews(migrateSnapshot(existing));
   const check = validateSnapshot(current);
   if (check.ok) {
     if (current !== existing) {
