@@ -18,6 +18,7 @@ import {
   applyTransition,
   loadRaw,
   migrateSnapshot,
+  filterByProject,
   CORRUPT_BACKUP_KEY,
 } from './db.js';
 
@@ -259,6 +260,28 @@ describe('newsItems (schema v3)', () => {
       url: 'https://www.reuters.com/business/x', publishedAt: '2026-12-30',
     });
     expect(validateSnapshot(s)).toEqual({ ok: true });
+  });
+});
+
+describe('filterByProject (F-UI-1)', () => {
+  const items = [
+    { id: 'a', projectId: 'p1' },
+    { id: 'b', projectId: 'p2' },
+    { id: 'c', projectId: 'p1' },
+  ];
+
+  it('returns only the records of the active project', () => {
+    expect(filterByProject(items, 'p1').map((x) => x.id)).toEqual(['a', 'c']);
+    expect(filterByProject(items, 'p2').map((x) => x.id)).toEqual(['b']);
+  });
+
+  it('returns an empty array when no project is active', () => {
+    expect(filterByProject(items, null)).toEqual([]);
+    expect(filterByProject(items, '')).toEqual([]);
+  });
+
+  it('returns an empty array for a non-array input', () => {
+    expect(filterByProject(undefined, 'p1')).toEqual([]);
   });
 });
 
