@@ -1,57 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   VERIFICATION_STATES,
-  initialSnapshot,
-  validateSnapshot,
   validateTransition,
   applyTransition,
   filterByProject,
-  loadOrMigrate,
-  saveState,
 } from './db.js';
 import { rowsToCSV } from './csv.js';
 import { createT } from './i18n.js';
-import { commitWithPersistence } from './persistence.js';
 import { bindFileReader } from './importHandler.js';
+import { useWorkspace } from './hooks/useWorkspace.js';
+import { StatCard, StateBadge } from './ui/badges.jsx';
+import { safeHref, newId, download } from './utils.js';
 
 const TABS = ['overview', 'projects', 'evidence', 'tasks', 'research', 'aiNews', 'settings'];
 const LANGUAGES = ['en', 'de', 'ar'];
 
-/** Only http(s) URLs may become a link — anything else is rendered as text. */
-function safeHref(url) {
-  if (!url) return null;
-  try {
-    const u = new URL(url);
-    return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : null;
-  } catch {
-    return null;
-  }
-}
-
-function newId() {
-  return typeof crypto !== 'undefined' && crypto.randomUUID
-    ? crypto.randomUUID()
-    : `id-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
-function download(filename, text, mime = 'text/plain;charset=utf-8') {
-  const blob = new Blob([text], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
-
 export default function App() {
-  const [snapshot, setSnapshot] = useState(initialSnapshot);
-  const [status, setStatus] = useState('hydrating');
-  const [loadFailed, setLoadFailed] = useState(false);
+  const { snapshot, status, loadFailed, error, setError, commit } = useWorkspace();
   const [updateAvailable, setUpdateAvailable] = useState(false);
-  const [error, setError] = useState('');
   const [tab, setTab] = useState('overview');
   const [draft, setDraft] = useState('');
   const [draftRef, setDraftRef] = useState('');
@@ -68,36 +34,6 @@ export default function App() {
     window.addEventListener('sw-update-available', handler);
     return () => window.removeEventListener('sw-update-available', handler);
   }, []);
-
-  useEffect(() => {
-    let alive = true;
-    loadOrMigrate()
-      .then((loaded) => {
-        if (!alive) return;
-        setSnapshot(loaded);
-        setStatus('ready');
-      })
-      .catch((err) => {
-        if (!alive) return;
-        setLoadFailed(true);
-        setError(`Load failed: ${err && err.message ? err.message : err}`);
-        setStatus('ready');
-      });
-    return () => { alive = false; };
-  }, []);
-
-  async function commit(next) {
-    if (loadFailed) {
-      setError('Storage is unreadable — saving is disabled to protect existing data.');
-      return false;
-    }
-    const check = validateSnapshot(next);
-    if (!check.ok) {
-      setError(`Snapshot rejected: ${check.reason}`);
-      return false;
-    }
-    return commitWithPersistence(next, { saveState, setSnapshot, setError });
-  }
 
   function addProject() {
     const name = draft.trim();
@@ -257,11 +193,11 @@ export default function App() {
             <h2>{t('overview')}</h2>
             <p className="notice">{t('projectIsolationNote')}</p>
             <ul className="list">
-              <li className="list-item"><span>{t('projects')}</span><span className="mono">{snapshot.projects.length}</span></li>
-              <li className="list-item"><span>{t('evidence')}</span><span className="mono">{snapshot.evidence.length}</span></li>
-              <li className="list-item"><span>{t('tasks')}</span><span className="mono">{snapshot.tasks.length}</span></li>
-              <li className="list-item"><span>{t('research')}</span><span className="mono">{snapshot.research.length}</span></li>
-              <li className="list-item"><span>{t('verification')}</span><span className="mono">{snapshot.verificationLogs.length}</span></li>
+              <StatCard label={t('projects')} value={snapshot.projects.length} />
+              <StatCard label={t('evidence')} value={snapshot.evidence.length} />
+              <StatCard label={t('tasks')} value={snapshot.tasks.length} />
+              <StatCard label={t('research')} value={snapshot.research.length} />
+              <StatCard label={t('verification')} value={snapshot.verificationLogs.length} />
             </ul>
           </section>
         ) : null}
@@ -348,7 +284,7 @@ export default function App() {
                     </small>
                   </span>
                   <span className="row">
-                    <span className={`badge ${e.state}`}>{t(e.state)}</span>
+                    <StateBadge state={e.state} label={t(e.state)} />
                     {VERIFICATION_STATES.map((s) => {
                       const check = validateTransition(e, s);
                       return (
@@ -524,7 +460,7 @@ export default function App() {
                       ) : null}
                     </small>
                   </span>
-                  <span className={`badge ${n.verificationState}`}>{t(n.verificationState)}</span>
+                  <StateBadge state={n.verificationState} label={t(n.verificationState)} />
                 </li>
               ))}
             </ul>
@@ -536,9 +472,9 @@ export default function App() {
             <h2>{t('settings')}</h2>
             <p className="notice">{t('projectIsolationNote')}</p>
             <ul className="list">
-              <li className="list-item"><span>{t('language')}</span><span className="mono">{lang}</span></li>
-              <li className="list-item"><span>schemaVersion</span><span className="mono">{snapshot.schemaVersion}</span></li>
-              <li className="list-item"><span>{t('verification')}</span><span className="mono">{snapshot.verificationLogs.length}</span></li>
+              <StatCard label={t('language')} value={lang} />
+              <StatCard label="schemaVersion" value={snapshot.schemaVersion} />
+              <StatCard label={t('verification')} value={snapshot.verificationLogs.length} />
             </ul>
           </section>
         ) : null}
