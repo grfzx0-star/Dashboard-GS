@@ -1,16 +1,20 @@
 # Agent Platform Evaluation — free / local-first alternatives
 
-Research note for Phase 4. Read-only study; the decision itself lives in
+Research note for Phase 4. The decision itself lives in
 `docs/ADR-001-MULTI-AGENT-READINESS.md` (framework selection deferred).
 
 ## Evidence status
 
-**Verified (GitHub API, 2026-12-31):** licence and last-push date of
+**Verified** (GitHub API, 2026-12-31): licence and last-push date of
 `pydantic/pydantic-ai`, `langchain-ai/langgraph`, `crewAIInc/crewAI`,
 `microsoft/autogen`, `OpenHands/OpenHands`, `n8n-io/n8n`, `ollama/ollama`.
 
-**Not verified in this note:** version tags, star counts, hardware figures,
-electricity prices, hosted free-tier limits. No benchmark was run.
+**Cited from external sources, not re-measured here:** the BDEW electricity
+figure, the LangGraph interrupt behaviour, Muse Glimmer's release notes.
+
+**Not verified in this note:** framework version tags, hardware draw figures,
+hosted free-tier limits. No benchmark was run. Muse Glimmer's reliability in a
+Dashboard-GS scenario has never been measured.
 
 ## Licence summary (verified)
 
@@ -21,31 +25,35 @@ electricity prices, hosted free-tier limits. No benchmark was run.
 | CrewAI | MIT |
 | OpenHands | MIT |
 | Ollama | MIT |
-| microsoft/autogen | CC-BY-4.0 per repository metadata |
+| microsoft/autogen | code is MIT (`LICENSE-CODE`), documentation `LICENSE` is CC-BY-4.0; the README states the project is **archived** |
 | n8n | NOASSERTION — fair-code (Sustainable Use Licence), **not an OSI licence** |
 
 `microsoft/autogen` and `ag2ai/ag2` are **different projects**: the first is the
-original repository, the second an independent active fork (Apache-2.0). Do not
-treat them as one.
+archived original, the second an independent active fork.
 
 ## Cost note
 
-Software cost is 0 €. Any electricity figure quoted in discussion — 0.362 €/kWh —
-is an **assumed comparison value**, not a statistical claim and not a Eurostat
-figure. Hardware draw figures are assumptions too.
+Software cost is 0 €. The electricity comparison uses the **BDEW 2026 household
+average of 0.370 €/kWh** — https://www.bdew.de/media/documents/BDEW_Strompreisanalyse_102026_1.pdf .
+Hardware power-draw figures are assumptions, not measurements.
 
-## Integration rule (this is the important part)
+## Integration rule — no agent output through the import path
 
-An agent must never write to IndexedDB directly. Its output is a structured
-proposal that enters Dashboard-GS through the existing gates:
+The import path must **not** be used for agent output: `prepareImport()`
+**replaces the whole workspace**, demotes every `VERIFIED` record (D10), and
+takes `expectedRevision` from the moment the preview is opened. That is the
+right behaviour for a user restoring a backup and the wrong behaviour for a
+machine proposing a change.
 
-```
-prepareImport()  →  validateSnapshot()  →  commit(state, { expectedRevision })
-```
+**Required later — not implemented yet:** a separate *proposal* path that
 
-That preserves D10 (nothing arrives as `VERIFIED`), R-03 (the preview pins its
-revision) and the D8a history rules. A separate agent runtime, if it ever
-exists, is a separate repository and a separate process.
+1. applies only the listed changes (add/update/delete of specific records),
+2. carries the base revision it was built on,
+3. refuses the proposal if that revision is stale,
+4. validates the resulting snapshot with `validateSnapshot()`,
+5. writes through `saveStateIfRevision()`.
+
+Until that path exists, no agent writes to Dashboard-GS at all.
 
 ## Governance primitives an agent layer would need first
 
@@ -59,6 +67,23 @@ exists, is a separate repository and a separate process.
 
 No framework supplies these; they are application code in every case.
 
+## Checkpointing is not exactly-once
+
+LangGraph documents that a resumed run **re-executes the interrupted node from
+its start**, side effects included —
+https://docs.langchain.com/oss/python/langgraph/interrupts .
+Checkpointing persists graph state, not the state of an external effect. Only
+an idempotency key checked before the effect protects against a repeat — the
+same lesson R-03 taught `mutate()`.
+
+## Model note
+
+**Muse Glimmer** (Meta) is Apache-2.0 and built for local tool-calling loops;
+version 1.5 was released on 2026-12-18 —
+https://www.infoq.com/news/2026/08/meta-muse-glimmer/ .
+Its reliability for Dashboard-GS tasks is **unmeasured**; treat it as a
+benchmark candidate, not as evidence.
+
 ## Open limits
 
 - Approval ≠ success, and after a crash the action may be `unknown` — resuming
@@ -66,27 +91,3 @@ No framework supplies these; they are application code in every case.
 - External services without idempotency support cannot be made exactly-once.
 - Local model quality on multi-file work is the practical ceiling, not the
   framework.
-
-## Corrections carried over from the review round
-
-- **Muse Glimmer 30B (Apache-2.0)** — reported by an external review as an
-  open-weight model tuned for local tool-calling loops. **Not verified here**:
-  its tool-calling reliability in a Dashboard-GS scenario has never been
-  measured. Treat the claim as a lead, not as evidence.
-- **Star counts drift** — the first draft quoted 127k for LangGraph; the GitHub
-  API today returns ~47k. Star numbers are not an argument in this decision.
-- **AutoGen licensing is inconsistent** — the original repository reports
-  CC-BY-4.0 while forks and the PyPI package describe MIT/Apache-2.0. That
-  inconsistency is itself a reason not to depend on it for governance.
-- **Checkpointing is not exactly-once.** LangGraph's own documentation states
-  that a resumed run re-executes the interrupted node, side effects included.
-  Only an idempotency key checked before the effect protects against a repeat —
-  the same lesson R-03 taught `mutate()`.
-
-## Where execution must live
-
-An agent may **propose**; only the PWA may **write**, and only through
-
-`safeStateIfRevision` / `validateSnapshot` (i.e. `commit(state, { expectedRevision })`).
-
-A tool layer that writes state directly would bypass the CAS and reopen R-03.
