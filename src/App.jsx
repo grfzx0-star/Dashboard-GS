@@ -7,6 +7,7 @@ import {
   applyTransition,
   filterByProject,
   migrateLegacyNews,
+  migrateSnapshot,
   loadOrMigrate,
   saveState,
 } from './db.js';
@@ -204,7 +205,7 @@ export default function App() {
         setError('Invalid JSON: import rejected.');
         return;
       }
-      const migrated = migrateLegacyNews(parsed);
+      const migrated = migrateLegacyNews(migrateSnapshot(parsed));
       const check = validateSnapshot(migrated);
       if (!check.ok) {
         setError(`Invalid snapshot: ${check.reason}`);

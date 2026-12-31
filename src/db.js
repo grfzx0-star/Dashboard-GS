@@ -213,6 +213,16 @@ function hostOf(url) {
 
 const DATE_RE = /^\d{4}-\d{2}(-\d{2})?$/;
 
+/** Deterministic fallback id (djb2) so a record without an id migrates once only. */
+function stableNewsId(projectId, headline, url) {
+  const basis = `${projectId || ''}|${headline}|${url}`;
+  let h = 5381;
+  for (let i = 0; i < basis.length; i += 1) {
+    h = ((h << 5) + h + basis.charCodeAt(i)) >>> 0;
+  }
+  return `news-auto-${h.toString(36)}`;
+}
+
 /**
  * F-DATA-3 / PR #12: lift structured legacy news out of `research` into `newsItems`.
  *
@@ -231,14 +241,17 @@ export function migrateLegacyNews(state) {
     if (!r || typeof r !== 'object') continue;
     const isNews = r.kind === 'news' || (typeof r.headline === 'string' && typeof r.url === 'string');
     if (!isNews) continue;
-    const id = r.id || `news-${Date.now()}-${additions.length}`;
-    if (known.has(id)) continue;
 
     const url = typeof r.url === 'string' ? r.url.trim() : '';
     if (!hostOf(url)) continue; // invalid or non-http(s) url → not migrated
     const date = typeof r.date === 'string' && DATE_RE.test(r.date.trim()) ? r.date.trim() : '';
     const headline = (r.headline || r.title || '').trim();
     if (!headline) continue;
+
+    // Deterministic id: an existing id is used as-is, otherwise the id is
+    // derived from the record content so a second run cannot duplicate it.
+    const id = r.id ? String(r.id) : stableNewsId(r.projectId, headline, url);
+    if (known.has(id)) continue;
 
     known.add(id);
     additions.push({

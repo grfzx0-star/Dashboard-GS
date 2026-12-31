@@ -358,6 +358,35 @@ describe('migrateLegacyNews (research -> newsItems)', () => {
     const s = stateWithResearch([]);
     expect(migrateLegacyNews(s)).toBe(s);
   });
+
+  it('derives a deterministic id when a record has none (idempotent, P2)', () => {
+    const noId = legacy('x');
+    delete noId.id;
+    const once = migrateLegacyNews(stateWithResearch([noId]));
+    expect(once.newsItems).toHaveLength(1);
+    expect(once.newsItems[0].id).toMatch(/^news-auto-/);
+
+    const twice = migrateLegacyNews(once);
+    expect(twice).toBe(once);
+    expect(twice.newsItems).toHaveLength(1);
+    expect(twice.newsItems[0].id).toBe(once.newsItems[0].id);
+  });
+
+  it('migrates a v2 snapshot the way the import path does (P1)', () => {
+    const v2 = {
+      schemaVersion: 2,
+      projects: [{ id: 'p1', name: 'Alpha' }],
+      activeProjectId: 'p1',
+      evidence: [], tasks: [],
+      research: [legacy('n1'), legacy('n2')],
+      verificationLogs: [],
+      settings: { language: 'en', theme: 'light' },
+    };
+    const imported = migrateLegacyNews(migrateSnapshot(v2));
+    expect(imported.schemaVersion).toBe(3);
+    expect(imported.newsItems).toHaveLength(2);
+    expect(validateSnapshot(imported)).toEqual({ ok: true });
+  });
 });
 
 describe('migrateSnapshot (v2 -> v3)', () => {
