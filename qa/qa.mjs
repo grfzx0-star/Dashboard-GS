@@ -29,7 +29,7 @@ function check(name, fn) {
 /* ---------- db.js constants ---------- */
 check('schema constants are coherent (v2 everywhere)', () => {
   assert.equal(DB_VERSION, 2);
-  assert.equal(SCHEMA_VERSION, 2);
+  assert.equal(SCHEMA_VERSION, 3);
   assert.equal(DB_NAME, 'DashboardGS_DIMA_DB');
   assert.equal(STORE, 'workspace_state');
   assert.equal(KEY, 'primary_snapshot');
@@ -84,7 +84,7 @@ check('validateTransition requires non-empty evidenceRef for VERIFIED', () => {
 /* ---------- initialSnapshot / validateSnapshot ---------- */
 check('initialSnapshot passes its own validator', () => {
   const s = initialSnapshot();
-  assert.equal(s.schemaVersion, 2);
+  assert.equal(s.schemaVersion, 3);
   assert.deepEqual(validateSnapshot(s), { ok: true });
 });
 check('validateSnapshot rejects wrong schemaVersion', () => {

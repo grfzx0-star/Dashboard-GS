@@ -157,3 +157,5 @@ input, select {
 }
 
 .btn[disabled] { opacity: .45; cursor: not-allowed; }
+
+a { color: var(--electric-cyan); }

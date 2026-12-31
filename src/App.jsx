@@ -11,8 +11,19 @@ import {
 import { rowsToCSV } from './csv.js';
 import { createT } from './i18n.js';
 
-const TABS = ['overview', 'projects', 'evidence', 'tasks', 'research', 'settings'];
+const TABS = ['overview', 'projects', 'evidence', 'tasks', 'research', 'aiNews', 'settings'];
 const LANGUAGES = ['en', 'de', 'ar'];
+
+/** Only http(s) URLs may become a link — anything else is rendered as text. */
+function safeHref(url) {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : null;
+  } catch {
+    return null;
+  }
+}
 
 function newId() {
   return typeof crypto !== 'undefined' && crypto.randomUUID
@@ -116,6 +127,43 @@ export default function App() {
       return;
     }
     commit(result.state);
+  }
+
+  function addNews() {
+    if (!activeProject) {
+      setError(t('noProject'));
+      return;
+    }
+    const title = draft.trim();
+    if (!title) return;
+    const url = draftUrl.trim();
+    let source = '';
+    try {
+      if (url) source = new URL(url).hostname.replace(/^www\./, '');
+    } catch {
+      source = '';
+    }
+    commit({
+      ...snapshot,
+      newsItems: [
+        ...snapshot.newsItems,
+        {
+          id: newId(),
+          projectId: activeProject.id,
+          title,
+          source,
+          publishedAt: draftDate.trim(),
+          summary: '',
+          url,
+          category: 'AI',
+          verificationState: 'DEMO_DATA',
+          evidenceRef: '',
+        },
+      ],
+    });
+    setDraft('');
+    setDraftUrl('');
+    setDraftDate('');
   }
 
   function setLanguage(language) {
@@ -406,10 +454,73 @@ export default function App() {
                     {item.headline || item.title}
                     {item.headline ? (
                       <small className="mono" style={{ display: 'block' }}>
-                        {[item.date, item.source, item.url].filter(Boolean).join(' · ')}
+                        {[item.date, item.source].filter(Boolean).join(' · ')}
+                        {item.url && safeHref(item.url) ? (
+                          <>
+                            {' · '}
+                            <a href={safeHref(item.url)} target="_blank" rel="noopener noreferrer">
+                              {item.source || item.url}
+                            </a>
+                          </>
+                        ) : item.url ? (
+                          <> · {item.url}</>
+                        ) : null}
                       </small>
                     ) : null}
                   </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        {tab === 'aiNews' ? (
+          <section className="card">
+            <h2>{t('aiNews')}</h2>
+            <div className="row">
+              <label className="sr-only" htmlFor="new-news">{t('aiNews')}</label>
+              <input
+                id="new-news"
+                value={draft}
+                placeholder={t('aiNews')}
+                onChange={(e) => setDraft(e.target.value)}
+              />
+              <label className="sr-only" htmlFor="new-news-date">date</label>
+              <input
+                id="new-news-date"
+                value={draftDate}
+                placeholder="YYYY-MM-DD"
+                onChange={(e) => setDraftDate(e.target.value)}
+              />
+              <label className="sr-only" htmlFor="new-news-url">url</label>
+              <input
+                id="new-news-url"
+                value={draftUrl}
+                placeholder="https://…"
+                onChange={(e) => setDraftUrl(e.target.value)}
+              />
+              <button className="btn" type="button" onClick={addNews}>
+                {t('add')}
+              </button>
+            </div>
+            <ul className="list" style={{ marginTop: 12 }}>
+              {(snapshot.newsItems || []).map((n) => (
+                <li className="list-item" key={n.id}>
+                  <span>
+                    {n.title}
+                    <small className="mono" style={{ display: 'block' }}>
+                      {[n.publishedAt, n.source, n.category].filter(Boolean).join(' · ')}
+                      {n.url && safeHref(n.url) ? (
+                        <>
+                          {' · '}
+                          <a href={safeHref(n.url)} target="_blank" rel="noopener noreferrer">
+                            {n.source || n.url}
+                          </a>
+                        </>
+                      ) : null}
+                    </small>
+                  </span>
+                  <span className={`badge ${n.verificationState}`}>{t(n.verificationState)}</span>
                 </li>
               ))}
             </ul>
