@@ -237,7 +237,7 @@ export async function loadOrMigrate() {
   return initialSnapshot();
 }
 
-export function appendVerificationLog(state, evidenceId, from, to, reason = '') {
+export function appendVerificationLog(state, evidenceId, from, to, reason = '', actor = 'local') {
   return {
     ...state,
     verificationLogs: [
@@ -248,6 +248,7 @@ export function appendVerificationLog(state, evidenceId, from, to, reason = '') 
         from,
         to,
         reason,
+        actor,
         timestamp: Date.now(),
       },
     ],
@@ -259,7 +260,7 @@ export function appendVerificationLog(state, evidenceId, from, to, reason = '') 
  * Validates the transition, updates the record, and appends the log entry.
  * Pure: no I/O. Returns { ok: false, reason } or { ok: true, state }.
  */
-export function applyTransition(state, evidenceId, to, reason = '') {
+export function applyTransition(state, evidenceId, to, reason = '', actor = 'local') {
   const record = state.evidence.find((e) => e.id === evidenceId);
   const check = validateTransition(record, to);
   if (!check.ok) return check;
@@ -270,6 +271,6 @@ export function applyTransition(state, evidenceId, to, reason = '') {
   };
   return {
     ok: true,
-    state: appendVerificationLog(updated, evidenceId, record.state, to, reason),
+    state: appendVerificationLog(updated, evidenceId, record.state, to, reason, actor),
   };
 }
