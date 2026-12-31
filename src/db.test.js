@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   DB_NAME,
   DB_VERSION,
@@ -15,6 +15,7 @@ import {
   saveState,
   loadOrMigrate,
   appendVerificationLog,
+  applyTransition,
   loadRaw,
   CORRUPT_BACKUP_KEY,
 } from './db.js';
@@ -175,6 +176,54 @@ describe('appendVerificationLog', () => {
   });
 });
 
+describe('applyTransition (D-01 — single source of truth)', () => {
+  function snapshotWithEvidence(evidence) {
+    const s = initialSnapshot();
+    s.projects.push({ id: 'p1', name: 'Alpha' });
+    s.activeProjectId = 'p1';
+    s.evidence.push(evidence);
+    return s;
+  }
+
+  it('rejects an unknown evidence id', () => {
+    const s = snapshotWithEvidence({ id: 'e1', projectId: 'p1', title: 'A', state: 'PENDING_VERIFICATION', evidenceRef: '' });
+    const r = applyTransition(s, 'nope', 'ASSUMPTION');
+    expect(r.ok).toBe(false);
+    expect(r.reason).toBe('record missing');
+  });
+
+  it('rejects VERIFIED without evidenceRef and leaves state + logs untouched', () => {
+    const s = snapshotWithEvidence({ id: 'e1', projectId: 'p1', title: 'A', state: 'PENDING_VERIFICATION', evidenceRef: '' });
+    const r = applyTransition(s, 'e1', 'VERIFIED');
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('evidenceRef');
+    expect(s.evidence[0].state).toBe('PENDING_VERIFICATION');
+    expect(s.verificationLogs).toHaveLength(0);
+  });
+
+  it('rejects ASSUMPTION -> VERIFIED', () => {
+    const s = snapshotWithEvidence({ id: 'e1', projectId: 'p1', title: 'A', state: 'ASSUMPTION', evidenceRef: 'EVD-1' });
+    const r = applyTransition(s, 'e1', 'VERIFIED');
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('ASSUMPTION -> VERIFIED');
+  });
+
+  it('accepts PENDING -> VERIFIED with a reference, updates state and appends exactly one log', () => {
+    const s = snapshotWithEvidence({ id: 'e1', projectId: 'p1', title: 'A', state: 'PENDING_VERIFICATION', evidenceRef: 'EVD-1' });
+    const r = applyTransition(s, 'e1', 'VERIFIED', 'checked');
+    expect(r.ok).toBe(true);
+    expect(r.state.evidence[0].state).toBe('VERIFIED');
+    expect(r.state.verificationLogs).toHaveLength(1);
+    const log = r.state.verificationLogs[0];
+    expect(log.evidenceId).toBe('e1');
+    expect(log.from).toBe('PENDING_VERIFICATION');
+    expect(log.to).toBe('VERIFIED');
+    expect(log.reason).toBe('checked');
+    expect(typeof log.id).toBe('string');
+    expect(typeof log.timestamp).toBe('number');
+  });
+});
+
 describe('IndexedDB persistence (fake-indexeddb)', () => {
   beforeEach(async () => {
     await dropDatabase();
@@ -228,5 +277,32 @@ describe('IndexedDB persistence (fake-indexeddb)', () => {
     expect(backup.snapshot).toEqual(broken);
     expect(backup.reason).toContain('schemaVersion');
     expect(typeof backup.backedUpAt).toBe('number');
+  });
+
+  it('loadOrMigrate refuses to reset when the backup write fails (F-DATA-1 failure path)', async () => {
+    const broken = { schemaVersion: 1, projects: 'nope' };
+    await saveState(broken);
+
+    const realOpen = indexedDB.open.bind(indexedDB);
+    let calls = 0;
+    const spy = vi.spyOn(indexedDB, 'open').mockImplementation((...args) => {
+      calls += 1;
+      // call 1 = loadState, call 2 = the backup putRaw → make it fail
+      if (calls === 2) {
+        const fake = { error: new Error('quota exceeded') };
+        setTimeout(() => { if (fake.onerror) fake.onerror(); }, 0);
+        return fake;
+      }
+      return realOpen(...args);
+    });
+
+    try {
+      await expect(loadOrMigrate()).rejects.toThrow(/refusing to reset/);
+      spy.mockRestore();
+      // the invalid record must still be in the store — nothing was discarded
+      expect(await loadState()).toEqual(broken);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

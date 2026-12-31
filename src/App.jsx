@@ -4,6 +4,7 @@ import {
   initialSnapshot,
   validateSnapshot,
   validateTransition,
+  applyTransition,
   loadOrMigrate,
   saveState,
 } from './db.js';
@@ -101,21 +102,12 @@ export default function App() {
   }
 
   function transition(evidenceId, to) {
-    const record = snapshot.evidence.find((e) => e.id === evidenceId);
-    const result = validateTransition(record, to);
+    const result = applyTransition(snapshot, evidenceId, to);
     if (!result.ok) {
       setError(result.reason);
       return;
     }
-    const id = newId();
-    commit({
-      ...snapshot,
-      evidence: snapshot.evidence.map((e) => (e.id === evidenceId ? { ...e, state: to } : e)),
-      verificationLogs: [
-        ...snapshot.verificationLogs,
-        { id, evidenceId, from: record.state, to, reason: '', timestamp: Date.now() },
-      ],
-    });
+    commit(result.state);
   }
 
   function setLanguage(language) {
@@ -297,11 +289,22 @@ export default function App() {
                   </span>
                   <span className="row">
                     <span className={`badge ${e.state}`}>{t(e.state)}</span>
-                    {VERIFICATION_STATES.filter((s) => validateTransition(e, s).ok).map((s) => (
-                      <button key={s} className="btn tiny secondary" type="button" onClick={() => transition(e.id, s)}>
-                        → {t(s)}
-                      </button>
-                    ))}
+                    {VERIFICATION_STATES.map((s) => {
+                      const check = validateTransition(e, s);
+                      return (
+                        <button
+                          key={s}
+                          className="btn tiny secondary"
+                          type="button"
+                          disabled={!check.ok}
+                          title={check.ok ? undefined : check.reason}
+                          aria-label={check.ok ? undefined : `${t(s)} — ${check.reason}`}
+                          onClick={() => transition(e.id, s)}
+                        >
+                          → {t(s)}
+                        </button>
+                      );
+                    })}
                   </span>
                 </li>
               ))}
