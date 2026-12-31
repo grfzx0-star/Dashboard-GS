@@ -10,7 +10,8 @@ Research note for Phase 4. The decision itself lives in
 `microsoft/autogen`, `OpenHands/OpenHands`, `n8n-io/n8n`, `ollama/ollama`.
 
 **Cited from external sources, not re-measured here:** the BDEW electricity
-figure, the LangGraph interrupt behaviour, Muse Glimmer's release notes.
+figure, the LangGraph interrupt behaviour, Muse Glimmer 1.5's release date and
+licence.
 
 **Not verified in this note:** framework version tags, hardware draw figures,
 hosted free-tier limits. No benchmark was run. Muse Glimmer's reliability in a
@@ -78,9 +79,12 @@ same lesson R-03 taught `mutate()`.
 
 ## Model note
 
-**Muse Glimmer** (Meta) is Apache-2.0 and built for local tool-calling loops;
-version 1.5 was released on 2026-12-18 —
-https://www.infoq.com/news/2026/08/meta-muse-glimmer/ .
+**Muse Glimmer 1.5** (Meta) is Apache-2.0; Meta announced version 1.5 on
+2026-12-18. The official Meta announcement and Hugging Face model card confirm
+the release date and licence:
+https://research.meta.ai/blog/muse-glimmer-1-5
+https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+
 Its reliability for Dashboard-GS tasks is **unmeasured**; treat it as a
 benchmark candidate, not as evidence.
 
