@@ -24,7 +24,11 @@ Transparency| Demo data must never be presented as verified evidence.
 
 3. Application Modules
 
-The planned application structure includes:
+The module list below separates what the code implements from what is only planned.
+The implemented set is the `TABS` array in `src/App.jsx`
+(`['overview', 'projects', 'evidence', 'tasks', 'research', 'aiNews', 'settings']`).
+
+Implemented (reachable tabs):
 
 1. Overview
 2. AI News
@@ -32,18 +36,28 @@ The planned application structure includes:
 4. Technical Research
 5. Evidence & Verification
 6. Tasks & Activity
-7. Favorites
-8. Reports
-9. Governance
+7. Settings
+
+Planned only — the labels exist in `src/i18n.js` and resolve to the
+"coming soon" state; there is no module implementation:
+
+8. Favorites
+9. Reports
+10. Governance
 
 4. Technology and Data Architecture
 
 Frontend
 
-- React
-- JavaScript / JSX
-- lucide-react
-- Recharts
+- React 18 (`react`, `react-dom`)
+- JavaScript / JSX (Vite 6, `@vitejs/plugin-react`)
+- Plain CSS (`src/styles.css`)
+
+Declared in `package.json`. `lucide-react` and `Recharts` are referenced by earlier
+design notes but are **not** installed dependencies and must not be assumed present.
+
+Build and test tooling (devDependencies): `vite@6.4.6`, `vitest@4.1.12`,
+`@vitejs/plugin-react@5.2.0`, `fake-indexeddb@6.0.0`.
 
 Local persistence
 
@@ -54,9 +68,13 @@ Database| "DashboardGS_DIMA_DB"
 Database version| "2"
 Object store| "workspace_state"
 State key| "primary_snapshot"
-Schema version| "2"
+Schema version| "3"
 
-A migration pipeline is included in the application design.
+The constants live in `src/db.js` (`DB_NAME`, `DB_VERSION = 2`,
+`SCHEMA_VERSION = 3`). A migration pipeline is implemented: `migrateSnapshot()`
+raises a stored v2 snapshot to the current schema, and `migrateLegacyNews()` maps
+the legacy `research` collection to `newsItems`. Both are covered by tests in
+`src/db.test.js`.
 
 Data model
 
@@ -130,11 +148,24 @@ Those claims require corresponding technical evidence.
 
 10. Project Status
 
-Documentation status: DRAFT
+Documentation status: current as of 2026-12-31.
 
-Implementation status: Requires repository-level verification.
+Implementation status: verified locally against commit `47892fd` (merge of PR #16).
 
-Release status: Not established by this document.
+Verification evidence (Git Bash, Windows, Node 22, 2026-12-31):
+
+Check| Command| Result
+Install| `npm ci`| 93 packages, 0 vulnerabilities
+Tests| `npm test`| 112 passed / 112 (4 files)
+Build| `npm run build`| 32 modules transformed, 4 precached URLs
+Audit| `npm audit`| 0 vulnerabilities
+
+Scope note: this evidence covers the data layer, the persistence layer, the import
+handler and the production build. It does **not** cover a browser-driven end-to-end
+run, and the Service Worker (`public/sw.js`) has no automated test.
+
+Release status: Not established by this document. No production deployment or
+publishing is authorized by this record; see section 8.
 
 ---
 
