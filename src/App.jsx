@@ -12,6 +12,8 @@ import {
 } from './db.js';
 import { rowsToCSV } from './csv.js';
 import { createT } from './i18n.js';
+import { commitWithPersistence } from './persistence.js';
+import { handleImportResult, IMPORT_READ_ERROR } from './importHandler.js';
 
 const TABS = ['overview', 'projects', 'evidence', 'tasks', 'research', 'aiNews', 'settings'];
 const LANGUAGES = ['en', 'de', 'ar'];
@@ -95,15 +97,7 @@ export default function App() {
       setError(`Snapshot rejected: ${check.reason}`);
       return false;
     }
-    setSnapshot(next);
-    try {
-      await saveState(next);
-      setError('');
-      return true;
-    } catch (err) {
-      setError(`Save failed: ${err && err.message ? err.message : err}`);
-      return false;
-    }
+    return commitWithPersistence(next, { saveState, setSnapshot, setError });
   }
 
   function addProject() {
@@ -197,12 +191,12 @@ export default function App() {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      const result = prepareImport(reader.result);
-      if (!result.ok) {
-        setError(result.reason);
-        return;
-      }
-      commit(result.state);
+      // C-4: rules extracted so the import flow is unit-tested
+      handleImportResult(prepareImport(reader.result), { commit, setError });
+    };
+    reader.onerror = () => {
+      // C-4: a FileReader that cannot read the file no longer fails silently
+      setError(IMPORT_READ_ERROR);
     };
     reader.readAsText(file);
     event.target.value = '';
