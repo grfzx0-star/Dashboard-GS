@@ -91,7 +91,8 @@ this repository; they do not block the Dashboard-GS audit cycle.
 
 ## 6. Verification evidence for `47892fd`
 
-All commands were run in `pwa/` on 2026-12-31.
+All commands were run from the repository root (`package.json` lives there)
+on 2026-12-31.
 
 | Check | Command | Result |
 | --- | --- | --- |
