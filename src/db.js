@@ -309,6 +309,23 @@ export function migrateLegacyNews(state) {
   return { ...state, newsItems: [...state.newsItems, ...additions] };
 }
 
+/**
+ * AUD-12-04: the whole import pipeline as a pure function so the `importJson()`
+ * handler can be covered by a unit test (parse → migrate v2 → migrate news → validate).
+ */
+export function prepareImport(text) {
+  let parsed;
+  try {
+    parsed = JSON.parse(String(text));
+  } catch {
+    return { ok: false, reason: 'Invalid JSON: import rejected.' };
+  }
+  const migrated = migrateLegacyNews(migrateSnapshot(parsed));
+  const check = validateSnapshot(migrated);
+  if (!check.ok) return { ok: false, reason: `Invalid snapshot: ${check.reason}` };
+  return { ok: true, state: migrated };
+}
+
 export async function loadOrMigrate() {
   let existing;
   try {

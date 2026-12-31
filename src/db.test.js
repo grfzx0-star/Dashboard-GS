@@ -20,6 +20,7 @@ import {
   migrateSnapshot,
   migrateLegacyNews,
   isValidPublishedAt,
+  prepareImport,
   filterByProject,
   CORRUPT_BACKUP_KEY,
 } from './db.js';
@@ -284,6 +285,51 @@ describe('filterByProject (F-UI-1)', () => {
 
   it('returns an empty array for a non-array input', () => {
     expect(filterByProject(undefined, 'p1')).toEqual([]);
+  });
+});
+
+describe('prepareImport (importJson pipeline, AUD-12-04)', () => {
+  const legacy = {
+    id: 'r1', projectId: 'p1', kind: 'news', headline: 'H', date: '2026-12-30',
+    source: 'reuters.com', url: 'https://www.reuters.com/a',
+  };
+  const v2 = {
+    schemaVersion: 2,
+    projects: [{ id: 'p1', name: 'Alpha' }],
+    activeProjectId: 'p1',
+    evidence: [], tasks: [],
+    research: [legacy],
+    verificationLogs: [],
+    settings: { language: 'en', theme: 'light' },
+  };
+
+  it('rejects malformed JSON', () => {
+    const r = prepareImport('{bad');
+    expect(r.ok).toBe(false);
+    expect(r.reason).toBe('Invalid JSON: import rejected.');
+  });
+
+  it('rejects an invalid snapshot with the validator reason', () => {
+    const r = prepareImport(JSON.stringify({ schemaVersion: 2, projects: [] }));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/^Invalid snapshot: /);
+  });
+
+  it('migrates a v2 file with legacy news in one step', () => {
+    const r = prepareImport(JSON.stringify(v2));
+    expect(r.ok).toBe(true);
+    expect(r.state.schemaVersion).toBe(3);
+    expect(r.state.newsItems).toHaveLength(1);
+    expect(r.state.research).toHaveLength(1);
+    expect(r.state.newsItems[0].verificationState).toBe('DEMO_DATA');
+    expect(r.state.newsItems[0].evidenceRef).toBe('');
+  });
+
+  it('accepts a v3 file and leaves it unchanged when there is nothing to migrate', () => {
+    const v3 = { ...v2, schemaVersion: 3, newsItems: [], research: [] };
+    const r = prepareImport(JSON.stringify(v3));
+    expect(r.ok).toBe(true);
+    expect(r.state.newsItems).toHaveLength(0);
   });
 });
 
