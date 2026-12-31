@@ -26,7 +26,10 @@ describe('Phase 0 — integration with a real IndexedDB (fake-indexeddb)', () =>
   });
 
   it('zero lost updates through IndexedDB: 12 concurrent mutations all persist', async () => {
+    // Phase 1 referential integrity: tasks need a project that exists.
     let latest = await loadOrMigrate();
+    latest = { ...latest, projects: [{ id: 'p1', name: 'P', createdAt: 1 }], activeProjectId: 'p1' };
+    await saveState(latest);
     const enqueue = createMutationQueue();
 
     const mutate = (updater) => enqueue(async () => {

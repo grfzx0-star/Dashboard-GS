@@ -1,0 +1,175 @@
+import { describe, it, expect } from 'vitest';
+import { validateSnapshot } from './db.js';
+
+function base(overrides = {}) {
+  return {
+    schemaVersion: 3,
+    projects: [{ id: 'p1', name: 'Alpha', createdAt: 1 }],
+    activeProjectId: 'p1',
+    evidence: [],
+    tasks: [],
+    research: [],
+    newsItems: [],
+    verificationLogs: [],
+    settings: { language: 'en', theme: 'light' },
+    ...overrides,
+  };
+}
+
+describe('Phase 1 — VERIFIED requires an evidence reference', () => {
+  it('rejects a VERIFIED evidence record with no evidenceRef', () => {
+    const r = validateSnapshot(base({
+      evidence: [{ id: 'e1', projectId: 'p1', title: 'A', state: 'VERIFIED', evidenceRef: '' }],
+    }));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('VERIFIED_WITHOUT_EVIDENCE');
+  });
+
+  it('accepts a VERIFIED evidence record with an evidenceRef', () => {
+    const r = validateSnapshot(base({
+      evidence: [{ id: 'e1', projectId: 'p1', title: 'A', state: 'VERIFIED', evidenceRef: 'ref-1' }],
+    }));
+    expect(r.ok).toBe(true);
+  });
+
+  it('does not require an evidenceRef for non-VERIFIED states', () => {
+    const r = validateSnapshot(base({
+      evidence: [{ id: 'e1', projectId: 'p1', title: 'A', state: 'DEMO_DATA', evidenceRef: '' }],
+    }));
+    expect(r.ok).toBe(true);
+  });
+});
+
+describe('Phase 1 — unique ids', () => {
+  it('rejects a record without an id', () => {
+    const r = validateSnapshot(base({
+      tasks: [{ projectId: 'p1', title: 'T', done: false }],
+    }));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('MISSING_ID');
+  });
+
+  it('rejects a duplicate id inside a collection', () => {
+    const r = validateSnapshot(base({
+      tasks: [
+        { id: 't1', projectId: 'p1', title: 'A', done: false },
+        { id: 't1', projectId: 'p1', title: 'B', done: false },
+      ],
+    }));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('DUPLICATE_ID');
+    expect(r.reason).toContain('t1');
+  });
+
+  it('the same id in two different collections is allowed', () => {
+    const r = validateSnapshot(base({
+      tasks: [{ id: 'x1', projectId: 'p1', title: 'A', done: false }],
+      research: [{ id: 'x1', projectId: 'p1', title: 'R' }],
+    }));
+    expect(r.ok).toBe(true);
+  });
+
+  it('rejects duplicate project ids', () => {
+    const r = validateSnapshot(base({
+      projects: [
+        { id: 'p1', name: 'Alpha', createdAt: 1 },
+        { id: 'p1', name: 'Beta', createdAt: 2 },
+      ],
+    }));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('DUPLICATE_ID');
+  });
+});
+
+describe('Phase 1 — referential integrity', () => {
+  it('rejects a record pointing at an unknown project', () => {
+    const r = validateSnapshot(base({
+      evidence: [{ id: 'e1', projectId: 'ghost', title: 'A', state: 'DEMO_DATA', evidenceRef: '' }],
+    }));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('INVALID_PROJECT_REFERENCE');
+    expect(r.reason).toContain('ghost');
+  });
+
+  it('rejects an activeProjectId that does not exist', () => {
+    const r = validateSnapshot(base({ activeProjectId: 'nope' }));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('INVALID_ACTIVE_PROJECT');
+  });
+
+  it('accepts activeProjectId = null', () => {
+    expect(validateSnapshot(base({ activeProjectId: null })).ok).toBe(true);
+  });
+
+  it('accepts an empty workspace', () => {
+    expect(validateSnapshot(base({ projects: [], activeProjectId: null })).ok).toBe(true);
+  });
+});
+
+describe('Phase 1 — verification log structure', () => {
+  const goodLog = {
+    id: 'l1', evidenceId: 'e1', from: 'PENDING_VERIFICATION', to: 'VERIFIED',
+    reason: '', actor: 'ui', timestamp: 1700000000000,
+  };
+
+  it('accepts a well-formed log entry', () => {
+    expect(validateSnapshot(base({ verificationLogs: [goodLog] })).ok).toBe(true);
+  });
+
+  it('rejects an invalid transition state', () => {
+    const r = validateSnapshot(base({ verificationLogs: [{ ...goodLog, to: 'BOGUS' }] }));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('INVALID_VERIFICATION_LOG');
+  });
+
+  it('rejects a log entry without evidenceId', () => {
+    const r = validateSnapshot(base({ verificationLogs: [{ ...goodLog, evidenceId: '' }] }));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('INVALID_VERIFICATION_LOG');
+  });
+
+  it('rejects a log entry without a numeric timestamp', () => {
+    const r = validateSnapshot(base({ verificationLogs: [{ ...goodLog, timestamp: 'yesterday' }] }));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('INVALID_VERIFICATION_LOG');
+  });
+});
+
+describe('Phase 1 — research date and url rules match news', () => {
+  it('rejects an impossible research date', () => {
+    const r = validateSnapshot(base({
+      research: [{ id: 'r1', projectId: 'p1', headline: 'H', date: '2026-02-31' }],
+    }));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('research');
+    expect(r.reason).toContain('date');
+  });
+
+  it('rejects a non-http research url', () => {
+    const r = validateSnapshot(base({
+      research: [{ id: 'r1', projectId: 'p1', headline: 'H', url: 'javascript:alert(1)' }],
+    }));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('scheme not allowed');
+  });
+
+  it('rejects a malformed research url', () => {
+    const r = validateSnapshot(base({
+      research: [{ id: 'r1', projectId: 'p1', headline: 'H', url: 'not a url' }],
+    }));
+    expect(r.ok).toBe(false);
+  });
+
+  it('accepts a valid research date and url', () => {
+    const r = validateSnapshot(base({
+      research: [{ id: 'r1', projectId: 'p1', headline: 'H', date: '2026-12-31', url: 'https://example.org/a' }],
+    }));
+    expect(r.ok).toBe(true);
+  });
+
+  it('accepts research without a date or url', () => {
+    expect(validateSnapshot(base({
+      research: [{ id: 'r1', projectId: 'p1', headline: 'H' }],
+    })).ok).toBe(true);
+  });
+});
