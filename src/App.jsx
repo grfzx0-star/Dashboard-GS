@@ -30,7 +30,7 @@ const TAB_VIEWS = {
 };
 
 export default function App() {
-  const { snapshot, status, error, setError, commit } = useWorkspace();
+  const { snapshot, status, error, setError, commit, mutate } = useWorkspace();
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [tab, setTab] = useState('overview');
   const fileRef = useRef(null);
@@ -39,6 +39,8 @@ export default function App() {
   const t = useMemo(() => createT(lang), [lang]);
   const activeProject = snapshot.projects.find((p) => p.id === snapshot.activeProjectId) || null;
   const View = TAB_VIEWS[tab];
+  // Phase 0 UI layer: nothing is editable until IndexedDB has been read.
+  const notReady = status !== 'ready';
 
   useEffect(() => {
     const handler = () => setUpdateAvailable(true);
@@ -47,7 +49,7 @@ export default function App() {
   }, []);
 
   function setLanguage(language) {
-    commit({ ...snapshot, settings: { ...snapshot.settings, language } });
+    mutate((s) => ({ ...s, settings: { ...s.settings, language } }));
   }
 
   function exportJson() {
@@ -84,15 +86,15 @@ export default function App() {
         </h1>
         <div className="row">
           <label className="sr-only" htmlFor="lang">{t('language')}</label>
-          <select id="lang" value={lang} onChange={(e) => setLanguage(e.target.value)}>
+          <select id="lang" value={lang} disabled={notReady} onChange={(e) => setLanguage(e.target.value)}>
             {LANGUAGES.map((l) => <option key={l} value={l}>{l}</option>)}
           </select>
-          <button className="btn secondary" type="button" onClick={exportJson}>{t('exportJSON')}</button>
-          <button className="btn secondary" type="button" onClick={exportCsv}>{t('exportCSV')}</button>
-          <button className="btn secondary" type="button" onClick={() => fileRef.current && fileRef.current.click()}>
+          <button className="btn secondary" type="button" disabled={notReady} onClick={exportJson}>{t('exportJSON')}</button>
+          <button className="btn secondary" type="button" disabled={notReady} onClick={exportCsv}>{t('exportCSV')}</button>
+          <button className="btn secondary" type="button" disabled={notReady} onClick={() => fileRef.current && fileRef.current.click()}>
             {t('importJSON')}
           </button>
-          <input ref={fileRef} type="file" accept="application/json" className="sr-only" onChange={importJson} />
+          <input ref={fileRef} type="file" accept="application/json" className="sr-only" disabled={notReady} onChange={importJson} />
         </div>
       </header>
 
@@ -130,7 +132,18 @@ export default function App() {
         ) : null}
         {error ? <p className="error" role="alert">{error}</p> : null}
 
-        <View snapshot={snapshot} t={t} lang={lang} commit={commit} setError={setError} activeProject={activeProject} />
+        {/* `disabled` on a fieldset disables every input and button inside it. */}
+        <fieldset className="tab-panel" disabled={notReady}>
+          <View
+            snapshot={snapshot}
+            t={t}
+            lang={lang}
+            commit={commit}
+            mutate={mutate}
+            setError={setError}
+            activeProject={activeProject}
+          />
+        </fieldset>
       </main>
     </div>
   );

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { filterByProject } from '../db.js';
 import { newId } from '../utils.js';
 
-export function TasksTab({ snapshot, t, commit, setError, activeProject }) {
+export function TasksTab({ snapshot, t, mutate, setError, activeProject }) {
   const [draft, setDraft] = useState('');
 
   function addTask() {
@@ -12,13 +12,13 @@ export function TasksTab({ snapshot, t, commit, setError, activeProject }) {
     }
     const text = draft.trim();
     if (!text) return;
-    commit({
-      ...snapshot,
+    mutate((s) => ({
+      ...s,
       tasks: [
-        ...snapshot.tasks,
+        ...s.tasks,
         { id: newId(), projectId: activeProject.id, title: text, done: false },
       ],
-    });
+    }));
     setDraft('');
   }
 

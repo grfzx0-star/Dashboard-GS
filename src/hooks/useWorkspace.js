@@ -1,16 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { initialSnapshot, validateSnapshot, loadOrMigrate, saveState } from '../db.js';
 import { commitWithPersistence } from '../persistence.js';
+import { createMutationQueue } from '../mutationQueue.js';
+import { writeBlockedReason } from '../workspaceGuards.js';
 
 /**
  * Owns the workspace snapshot and everything that reads or writes it.
  *
- * Behaviour is the same as the inline version this replaces:
- * - the snapshot is hydrated from IndexedDB through `loadOrMigrate()`;
- * - a failed load flips `loadFailed` and disables saving, so the stored data is
- *   never overwritten by a fresh default snapshot;
- * - `commit()` validates before persisting and goes through
- *   `commitWithPersistence()`, which saves before updating React state.
+ * Phase 0 hardening:
+ * - hydration lock: no write is accepted while `status !== 'ready'`, so a write
+ *   can never land on the placeholder snapshot before IndexedDB has been read;
+ * - a failed load flips `loadFailed` and disables saving;
+ * - serialised mutations: `mutate(updater)` runs through a queue and always
+ *   receives the newest snapshot, so concurrent handlers cannot lose an update;
+ * - every write still validates first and goes through `commitWithPersistence()`,
+ *   which saves before updating React state.
  */
 export function useWorkspace() {
   const [snapshot, setSnapshot] = useState(initialSnapshot);
@@ -18,16 +22,26 @@ export function useWorkspace() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [error, setError] = useState('');
 
+  const latestRef = useRef(initialSnapshot);
+  const statusRef = useRef('hydrating');
+  const loadFailedRef = useRef(false);
+  const queueRef = useRef(null);
+  if (queueRef.current === null) queueRef.current = createMutationQueue();
+
   useEffect(() => {
     let alive = true;
     loadOrMigrate()
       .then((loaded) => {
         if (!alive) return;
+        latestRef.current = loaded;
+        statusRef.current = 'ready';
         setSnapshot(loaded);
         setStatus('ready');
       })
       .catch((err) => {
         if (!alive) return;
+        loadFailedRef.current = true;
+        statusRef.current = 'ready';
         setLoadFailed(true);
         setError(`Load failed: ${err && err.message ? err.message : err}`);
         setStatus('ready');
@@ -35,18 +49,47 @@ export function useWorkspace() {
     return () => { alive = false; };
   }, []);
 
-  const commit = useCallback(async (next) => {
-    if (loadFailed) {
-      setError('Storage is unreadable — saving is disabled to protect existing data.');
-      return false;
-    }
+  /** Why a write is refused right now, or null when it is allowed. */
+  const blockedReason = useCallback(
+    () => writeBlockedReason({ status: statusRef.current, loadFailed: loadFailedRef.current }),
+    [],
+  );
+
+  const persist = useCallback(async (next) => {
     const check = validateSnapshot(next);
     if (!check.ok) {
       setError(`Snapshot rejected: ${check.reason}`);
       return false;
     }
-    return commitWithPersistence(next, { saveState, setSnapshot, setError });
-  }, [loadFailed]);
+    const ok = await commitWithPersistence(next, { saveState, setSnapshot, setError });
+    if (ok) latestRef.current = next;
+    return ok;
+  }, []);
 
-  return { snapshot, status, loadFailed, error, setError, commit };
+  /** Replace the whole snapshot (used by the import path). */
+  const commit = useCallback((next) => queueRef.current(() => {
+    const blocked = blockedReason();
+    if (blocked) { setError(blocked); return false; }
+    return persist(next);
+  }).catch((err) => {
+    setError(`Save failed: ${err && err.message ? err.message : err}`);
+    return false;
+  }), [blockedReason, persist]);
+
+  /**
+   * Apply a change against the newest snapshot.
+   * `updater(snapshot)` returns the next snapshot, or a falsy value to abort.
+   */
+  const mutate = useCallback((updater) => queueRef.current(() => {
+    const blocked = blockedReason();
+    if (blocked) { setError(blocked); return false; }
+    const next = updater(latestRef.current);
+    if (!next) return false;
+    return persist(next);
+  }).catch((err) => {
+    setError(`Save failed: ${err && err.message ? err.message : err}`);
+    return false;
+  }), [blockedReason, persist]);
+
+  return { snapshot, status, loadFailed, error, setError, commit, mutate };
 }

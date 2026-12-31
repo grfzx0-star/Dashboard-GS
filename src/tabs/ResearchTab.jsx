@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { filterByProject } from '../db.js';
 import { newId, safeHref } from '../utils.js';
 
-export function ResearchTab({ snapshot, t, commit, setError, activeProject }) {
+export function ResearchTab({ snapshot, t, mutate, setError, activeProject }) {
   const [draft, setDraft] = useState('');
   const [draftDate, setDraftDate] = useState('');
   const [draftUrl, setDraftUrl] = useState('');
@@ -25,10 +25,10 @@ export function ResearchTab({ snapshot, t, commit, setError, activeProject }) {
     const legacy = [date ? `[${date}]` : '', headline, source ? `Source: ${source}` : '', url]
       .filter(Boolean)
       .join(' — ');
-    commit({
-      ...snapshot,
+    mutate((s) => ({
+      ...s,
       research: [
-        ...snapshot.research,
+        ...s.research,
         {
           id: newId(),
           projectId: activeProject.id,
@@ -42,7 +42,7 @@ export function ResearchTab({ snapshot, t, commit, setError, activeProject }) {
           title: legacy || headline,
         },
       ],
-    });
+    }));
     setDraft('');
     setDraftDate('');
     setDraftUrl('');
