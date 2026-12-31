@@ -231,14 +231,26 @@ export function isValidPublishedAt(value) {
   return day >= 1 && day <= daysInMonth;
 }
 
-/** Deterministic fallback id (djb2) so a record without an id migrates once only. */
+/**
+ * Deterministic fallback id so a record without an id migrates exactly once.
+ * Two independent 32-bit hashes (djb2 + FNV-1a) are concatenated → ~64-bit space
+ * (AUD-12-03: a single 32-bit djb2 had a birthday bound of only ~54k records).
+ */
 function stableNewsId(projectId, headline, url) {
   const basis = `${projectId || ''}|${headline}|${url}`;
-  let h = 5381;
+  let d = 5381;
+  let f = 0x811c9dc5;
   for (let i = 0; i < basis.length; i += 1) {
-    h = ((h << 5) + h + basis.charCodeAt(i)) >>> 0;
+    const c = basis.charCodeAt(i);
+    d = ((d << 5) + d + c) >>> 0;
+    f = Math.imul(f ^ c, 0x01000193) >>> 0;
   }
-  return `news-auto-${h.toString(36)}`;
+  return `news-auto-${d.toString(36)}-${f.toString(36)}`;
+}
+
+/** Content identity used for de-duplication (AUD-12-02): project + url + headline. */
+function newsIdentity(projectId, url, headline) {
+  return `${projectId || ''}|${String(url || '').trim().toLowerCase()}|${String(headline || '').trim().toLowerCase()}`;
 }
 
 /**
@@ -252,7 +264,11 @@ function stableNewsId(projectId, headline, url) {
  */
 export function migrateLegacyNews(state) {
   if (!state || !Array.isArray(state.research) || !Array.isArray(state.newsItems)) return state;
-  const known = new Set(state.newsItems.map((n) => n && n.id));
+  // ids are compared as strings (AUD-12-05) and content identity is tracked too
+  const known = new Set(state.newsItems.map((n) => (n && n.id != null ? String(n.id) : '')));
+  const knownContent = new Set(
+    state.newsItems.map((n) => newsIdentity(n && n.projectId, n && n.url, n && n.title)),
+  );
   const additions = [];
 
   for (const r of state.research) {
@@ -270,8 +286,11 @@ export function migrateLegacyNews(state) {
     // derived from the record content so a second run cannot duplicate it.
     const id = r.id ? String(r.id) : stableNewsId(r.projectId, headline, url);
     if (known.has(id)) continue;
+    const identity = newsIdentity(r.projectId, url, headline);
+    if (knownContent.has(identity)) continue; // same news under a different id
 
     known.add(id);
+    knownContent.add(identity);
     additions.push({
       id,
       projectId: r.projectId,

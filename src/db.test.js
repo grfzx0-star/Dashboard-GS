@@ -319,7 +319,7 @@ describe('migrateLegacyNews (research -> newsItems)', () => {
     headline: 'Legacy headline',
     date: '2026-12-30',
     source: 'reuters.com',
-    url: 'https://www.reuters.com/a',
+    url: `https://www.reuters.com/${id}`,
     content: '',
     ...extra,
   });
@@ -336,7 +336,7 @@ describe('migrateLegacyNews (research -> newsItems)', () => {
     expect(s.newsItems).toHaveLength(2);
     expect(s.newsItems[0]).toMatchObject({
       id: 'n1', projectId: 'p1', title: 'Legacy headline', source: 'reuters.com',
-      publishedAt: '2026-12-30', url: 'https://www.reuters.com/a',
+      publishedAt: '2026-12-30', url: 'https://www.reuters.com/n1',
       category: 'AI', verificationState: 'DEMO_DATA', evidenceRef: '',
     });
   });
@@ -394,6 +394,32 @@ describe('migrateLegacyNews (research -> newsItems)', () => {
     expect(twice).toBe(once);
     expect(twice.newsItems).toHaveLength(1);
     expect(twice.newsItems[0].id).toBe(once.newsItems[0].id);
+  });
+
+  it('deduplicates by content when the ids differ (AUD-12-02)', () => {
+    const a = legacy('n1');
+    const b = { ...a, id: 'n2' }; // same headline + url + project, different id
+    const s = migrateLegacyNews(stateWithResearch([a, b]));
+    expect(s.newsItems).toHaveLength(1);
+  });
+
+  it('treats a numeric id and its string form as the same record (AUD-12-05)', () => {
+    const base = stateWithResearch([legacy('NOT-USED')]);
+    base.research[0].id = 123;
+    base.newsItems.push({
+      id: '123', projectId: 'p1', title: 'already there',
+      verificationState: 'DEMO_DATA', evidenceRef: '',
+    });
+    const s = migrateLegacyNews(base);
+    expect(s.newsItems).toHaveLength(1);
+    expect(s.newsItems[0].title).toBe('already there');
+  });
+
+  it('produces a longer, dual-hash id for records without an id (AUD-12-03)', () => {
+    const noId = legacy('x');
+    delete noId.id;
+    const once = migrateLegacyNews(stateWithResearch([noId]));
+    expect(once.newsItems[0].id).toMatch(/^news-auto-[0-9a-z]+-[0-9a-z]+$/);
   });
 
   it('drops an impossible publishedAt during migration', () => {
@@ -579,6 +605,38 @@ describe('IndexedDB persistence (fake-indexeddb)', () => {
     const snapshot = validSnapshot();
     await saveState(snapshot);
     expect(await loadOrMigrate()).toEqual(snapshot);
+  });
+
+  it('loadOrMigrate migrates a stored v2 snapshot end to end (AUD-12-04)', async () => {
+    const v2 = {
+      schemaVersion: 2,
+      projects: [{ id: 'p1', name: 'Alpha' }],
+      activeProjectId: 'p1',
+      evidence: [], tasks: [],
+      research: [
+        { id: 'r1', projectId: 'p1', kind: 'news', headline: 'H1', date: '2026-12-30', source: 'reuters.com', url: 'https://www.reuters.com/a' },
+        { id: 'r2', projectId: 'p1', kind: 'news', headline: 'H2', date: '2026-12', source: 'apnews.com', url: 'https://apnews.com/b', content: 'body' },
+      ],
+      verificationLogs: [],
+      settings: { language: 'en', theme: 'light' },
+    };
+    await saveState(v2);
+
+    const loaded = await loadOrMigrate();
+    expect(loaded.schemaVersion).toBe(3);
+    expect(loaded.newsItems).toHaveLength(2);
+    expect(loaded.research).toHaveLength(2);
+    expect(loaded.newsItems.every((n) => n.verificationState === 'DEMO_DATA' && n.evidenceRef === '')).toBe(true);
+    expect(loaded.newsItems[1].summary).toBe('body');
+
+    // the migrated snapshot is persisted, not only returned
+    const stored = await loadState();
+    expect(stored.schemaVersion).toBe(3);
+    expect(stored.newsItems).toHaveLength(2);
+
+    // a second load does not duplicate anything
+    const again = await loadOrMigrate();
+    expect(again.newsItems).toHaveLength(2);
   });
 
   it('loadOrMigrate discards an invalid stored snapshot', async () => {
