@@ -116,12 +116,17 @@ Not covered by this evidence:
 
 ---
 
-## 7. Remaining work
+## 7. Architecture findings
 
-1. **F-ARCH-1** — split `src/App.jsx` into smaller components and hooks.
-2. **C-3 test gap** — add an automated test for the `public/sw.js` paths.
-3. **G-5** — rebase PR #2 onto `main` to resolve the `README.md` conflict, then merge or close it.
-4. **G-1 … G-4** — external multi-harness research, tracked outside this repository.
+| ID | Finding | Severity | Status | Commits | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| F-ARCH-1 | `src/App.jsx` was a single 548-line component | P3 | closed | `b57cf97` (PR #19), `03d532b` (PR #20) | Stage 1 extracted `src/hooks/useWorkspace.js`, `src/ui/badges.jsx` and `src/utils.js`; stage 2 moved the seven tabs into `src/tabs/*Tab.jsx`. `App.jsx` is now a 135-line shell (tab map, header, nav, update notice, export/import). `npm test` 112/112, `npm run build` 42 modules. |
+
+## 8. Remaining work
+
+1. **C-3 test gap** — add an automated test for the `public/sw.js` paths.
+2. **G-5** — rebase PR #2 onto `main` to resolve the `README.md` conflict, then merge or close it.
+3. **G-1 … G-4** — external multi-harness research, tracked outside this repository.
 
 ---
 
