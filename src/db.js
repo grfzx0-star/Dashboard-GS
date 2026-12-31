@@ -1,0 +1,151 @@
+export const DB_NAME = 'DashboardGS_DIMA_DB';
+export const DB_VERSION = 2;
+export const STORE = 'workspace_state';
+export const KEY = 'primary_snapshot';
+export const SCHEMA_VERSION = 2;
+
+export const VERIFICATION_STATES = [
+  'VERIFIED',
+  'PENDING_VERIFICATION',
+  'ASSUMPTION',
+  'DEMO_DATA',
+];
+
+export const VALID_TRANSITIONS = {
+  VERIFIED: [],
+  PENDING_VERIFICATION: ['VERIFIED', 'ASSUMPTION', 'DEMO_DATA'],
+  ASSUMPTION: ['PENDING_VERIFICATION'],
+  DEMO_DATA: ['PENDING_VERIFICATION'],
+};
+
+export function canTransition(from, to) {
+  if (!VERIFICATION_STATES.includes(from) || !VERIFICATION_STATES.includes(to)) return false;
+  return (VALID_TRANSITIONS[from] || []).includes(to);
+}
+
+export function validateTransition(record, to) {
+  if (!record) return { ok: false, reason: 'record missing' };
+  if (!canTransition(record.state, to)) {
+    return { ok: false, reason: `invalid transition ${record.state} -> ${to}` };
+  }
+  if (to === 'VERIFIED') {
+    const ref = (record.evidenceRef || '').trim();
+    if (!ref) return { ok: false, reason: 'VERIFIED requires non-empty evidenceRef' };
+  }
+  return { ok: true };
+}
+
+export function initialSnapshot() {
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    projects: [],
+    activeProjectId: null,
+    evidence: [],
+    tasks: [],
+    research: [],
+    verificationLogs: [],
+    settings: { language: 'en', theme: 'light' },
+  };
+}
+
+export function validateSnapshot(obj) {
+  if (!obj || typeof obj !== 'object') return { ok: false, reason: 'not object' };
+  if (obj.schemaVersion !== SCHEMA_VERSION) {
+    return { ok: false, reason: `schemaVersion must be ${SCHEMA_VERSION}` };
+  }
+  for (const f of ['projects', 'evidence', 'tasks', 'research', 'verificationLogs']) {
+    if (!Array.isArray(obj[f])) return { ok: false, reason: `${f} must be array` };
+  }
+  if (!obj.settings || typeof obj.settings !== 'object') {
+    return { ok: false, reason: 'settings missing' };
+  }
+  if (!['en', 'de', 'ar'].includes(obj.settings.language)) {
+    return { ok: false, reason: 'invalid language' };
+  }
+  for (const f of ['evidence', 'tasks', 'research']) {
+    for (const r of obj[f]) {
+      if (typeof r.projectId !== 'string' || !r.projectId) {
+        return { ok: false, reason: `${f} record missing projectId` };
+      }
+    }
+  }
+  for (const e of obj.evidence) {
+    if (!VERIFICATION_STATES.includes(e.state)) {
+      return { ok: false, reason: `invalid verification state ${e.state}` };
+    }
+  }
+  return { ok: true };
+}
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+    req.onblocked = () => reject(new Error('IndexedDB blocked'));
+  });
+}
+
+export async function loadState() {
+  const db = await openDB();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readonly');
+      const req = tx.objectStore(STORE).get(KEY);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function saveState(state) {
+  const db = await openDB();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).put(state, KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error('tx aborted'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function loadOrMigrate() {
+  try {
+    const existing = await loadState();
+    if (!existing) return initialSnapshot();
+    const check = validateSnapshot(existing);
+    if (check.ok) return existing;
+    console.warn('Existing snapshot invalid:', check.reason);
+    return initialSnapshot();
+  } catch (err) {
+    console.warn('Failed to load state:', err);
+    return initialSnapshot();
+  }
+}
+
+export function appendVerificationLog(state, evidenceId, from, to, reason = '') {
+  return {
+    ...state,
+    verificationLogs: [
+      ...state.verificationLogs,
+      {
+        id: crypto.randomUUID(),
+        evidenceId,
+        from,
+        to,
+        reason,
+        timestamp: Date.now(),
+      },
+    ],
+  };
+}

@@ -1,0 +1,219 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import {
+  DB_NAME,
+  DB_VERSION,
+  STORE,
+  KEY,
+  SCHEMA_VERSION,
+  VERIFICATION_STATES,
+  VALID_TRANSITIONS,
+  canTransition,
+  validateTransition,
+  initialSnapshot,
+  validateSnapshot,
+  loadState,
+  saveState,
+  loadOrMigrate,
+  appendVerificationLog,
+} from './db.js';
+
+function dropDatabase() {
+  return new Promise((resolve) => {
+    const req = indexedDB.deleteDatabase(DB_NAME);
+    req.onsuccess = () => resolve();
+    req.onerror = () => resolve();
+    req.onblocked = () => resolve();
+  });
+}
+
+function validSnapshot() {
+  const snapshot = initialSnapshot();
+  snapshot.projects.push({ id: 'p1', name: 'Alpha' });
+  snapshot.activeProjectId = 'p1';
+  snapshot.evidence.push({
+    id: 'e1',
+    projectId: 'p1',
+    title: 'Claim',
+    state: 'PENDING_VERIFICATION',
+    evidenceRef: 'EVD-001',
+  });
+  snapshot.tasks.push({ id: 't1', projectId: 'p1', title: 'Task' });
+  snapshot.research.push({ id: 'r1', projectId: 'p1', title: 'Research' });
+  return snapshot;
+}
+
+describe('schema constants', () => {
+  it('exposes a coherent v2 schema', () => {
+    expect(DB_NAME).toBe('DashboardGS_DIMA_DB');
+    expect(DB_VERSION).toBe(2);
+    expect(SCHEMA_VERSION).toBe(2);
+    expect(STORE).toBe('workspace_state');
+    expect(KEY).toBe('primary_snapshot');
+  });
+
+  it('defines exactly four verification states', () => {
+    expect(VERIFICATION_STATES).toEqual([
+      'VERIFIED',
+      'PENDING_VERIFICATION',
+      'ASSUMPTION',
+      'DEMO_DATA',
+    ]);
+  });
+
+  it('keeps VERIFIED terminal', () => {
+    expect(VALID_TRANSITIONS.VERIFIED).toEqual([]);
+  });
+});
+
+describe('canTransition', () => {
+  it('allows PENDING_VERIFICATION -> VERIFIED', () => {
+    expect(canTransition('PENDING_VERIFICATION', 'VERIFIED')).toBe(true);
+  });
+
+  it('blocks ASSUMPTION -> VERIFIED (must pass through PENDING)', () => {
+    expect(canTransition('ASSUMPTION', 'VERIFIED')).toBe(false);
+  });
+
+  it('blocks DEMO_DATA -> VERIFIED directly', () => {
+    expect(canTransition('DEMO_DATA', 'VERIFIED')).toBe(false);
+  });
+
+  it('rejects unknown states and self transitions', () => {
+    expect(canTransition('BOGUS', 'VERIFIED')).toBe(false);
+    expect(canTransition('PENDING_VERIFICATION', 'BOGUS')).toBe(false);
+    expect(canTransition('PENDING_VERIFICATION', 'PENDING_VERIFICATION')).toBe(false);
+    expect(canTransition('VERIFIED', 'PENDING_VERIFICATION')).toBe(false);
+  });
+});
+
+describe('validateTransition', () => {
+  it('rejects a missing record', () => {
+    const result = validateTransition(null, 'VERIFIED');
+    expect(result.ok).toBe(false);
+    expect(result.reason).toBe('record missing');
+  });
+
+  it('requires a non-empty evidenceRef for VERIFIED', () => {
+    expect(validateTransition({ state: 'PENDING_VERIFICATION' }, 'VERIFIED').ok).toBe(false);
+    expect(validateTransition({ state: 'PENDING_VERIFICATION', evidenceRef: '   ' }, 'VERIFIED').ok).toBe(false);
+    expect(validateTransition({ state: 'PENDING_VERIFICATION', evidenceRef: 'EVD-1' }, 'VERIFIED').ok).toBe(true);
+  });
+
+  it('reports the offending transition', () => {
+    const result = validateTransition({ state: 'ASSUMPTION' }, 'VERIFIED');
+    expect(result.ok).toBe(false);
+    expect(result.reason).toContain('ASSUMPTION -> VERIFIED');
+  });
+
+  it('allows ASSUMPTION -> PENDING_VERIFICATION without evidenceRef', () => {
+    expect(validateTransition({ state: 'ASSUMPTION' }, 'PENDING_VERIFICATION').ok).toBe(true);
+  });
+});
+
+describe('initialSnapshot + validateSnapshot', () => {
+  it('produces a snapshot that validates', () => {
+    const snapshot = initialSnapshot();
+    expect(snapshot.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(validateSnapshot(snapshot)).toEqual({ ok: true });
+  });
+
+  it('rejects a wrong schemaVersion', () => {
+    const snapshot = initialSnapshot();
+    snapshot.schemaVersion = 1;
+    expect(validateSnapshot(snapshot).ok).toBe(false);
+  });
+
+  it('rejects a collection that is not an array', () => {
+    const snapshot = initialSnapshot();
+    snapshot.tasks = {};
+    expect(validateSnapshot(snapshot).ok).toBe(false);
+  });
+
+  it('rejects an unsupported language', () => {
+    const snapshot = initialSnapshot();
+    snapshot.settings.language = 'fr';
+    expect(validateSnapshot(snapshot).ok).toBe(false);
+  });
+
+  it('rejects a record without projectId', () => {
+    const snapshot = initialSnapshot();
+    snapshot.tasks.push({ id: 't1', projectId: '' });
+    expect(validateSnapshot(snapshot).ok).toBe(false);
+  });
+
+  it('rejects evidence with an unknown state', () => {
+    const snapshot = initialSnapshot();
+    snapshot.evidence.push({ id: 'e1', projectId: 'p1', state: 'MAYBE' });
+    expect(validateSnapshot(snapshot).ok).toBe(false);
+  });
+
+  it('accepts a fully populated valid snapshot', () => {
+    expect(validateSnapshot(validSnapshot())).toEqual({ ok: true });
+  });
+
+  it('rejects null and non-object input', () => {
+    expect(validateSnapshot(null).ok).toBe(false);
+    expect(validateSnapshot('x').ok).toBe(false);
+  });
+});
+
+describe('appendVerificationLog', () => {
+  it('appends an immutable log entry with id and timestamp', () => {
+    const before = initialSnapshot();
+    const after = appendVerificationLog(before, 'e1', 'PENDING_VERIFICATION', 'VERIFIED', 'checked');
+    expect(before.verificationLogs).toHaveLength(0);
+    expect(after.verificationLogs).toHaveLength(1);
+    const entry = after.verificationLogs[0];
+    expect(entry.evidenceId).toBe('e1');
+    expect(entry.from).toBe('PENDING_VERIFICATION');
+    expect(entry.to).toBe('VERIFIED');
+    expect(entry.reason).toBe('checked');
+    expect(typeof entry.id).toBe('string');
+    expect(typeof entry.timestamp).toBe('number');
+  });
+});
+
+describe('IndexedDB persistence (fake-indexeddb)', () => {
+  beforeEach(async () => {
+    await dropDatabase();
+  });
+
+  it('returns null from loadState on a fresh database', async () => {
+    expect(await loadState()).toBe(null);
+  });
+
+  it('round-trips a snapshot through saveState/loadState', async () => {
+    const snapshot = validSnapshot();
+    await saveState(snapshot);
+    const loaded = await loadState();
+    expect(loaded).toEqual(snapshot);
+  });
+
+  it('overwrites the previous snapshot at the same key', async () => {
+    const first = validSnapshot();
+    await saveState(first);
+    const second = { ...first, activeProjectId: null };
+    await saveState(second);
+    const loaded = await loadState();
+    expect(loaded.activeProjectId).toBe(null);
+    expect(loaded.projects).toHaveLength(1);
+  });
+
+  it('loadOrMigrate returns initialSnapshot on a fresh database', async () => {
+    const loaded = await loadOrMigrate();
+    expect(loaded).toEqual(initialSnapshot());
+  });
+
+  it('loadOrMigrate returns a stored valid snapshot unchanged', async () => {
+    const snapshot = validSnapshot();
+    await saveState(snapshot);
+    expect(await loadOrMigrate()).toEqual(snapshot);
+  });
+
+  it('loadOrMigrate discards an invalid stored snapshot', async () => {
+    const broken = { schemaVersion: 1, projects: 'nope' };
+    await saveState(broken);
+    const loaded = await loadOrMigrate();
+    expect(loaded).toEqual(initialSnapshot());
+  });
+});
