@@ -8,7 +8,7 @@ export function ResearchTab({ snapshot, t, mutate, setError, activeProject }) {
   const [draftDate, setDraftDate] = useState('');
   const [draftUrl, setDraftUrl] = useState('');
 
-  function addResearch() {
+  async function addResearch() {
     if (!activeProject) {
       setError(t('noProject'));
       return;
@@ -31,7 +31,7 @@ export function ResearchTab({ snapshot, t, mutate, setError, activeProject }) {
     const legacy = [date ? `[${date}]` : '', headline, source ? `Source: ${source}` : '', url]
       .filter(Boolean)
       .join(' — ');
-    mutate((s) => ({
+    const ok = await mutate((s) => ({
       ...s,
       research: [
         ...s.research,
@@ -49,9 +49,11 @@ export function ResearchTab({ snapshot, t, mutate, setError, activeProject }) {
         },
       ],
     }));
-    setDraft('');
-    setDraftDate('');
-    setDraftUrl('');
+    if (ok) {
+      setDraft('');
+      setDraftDate('');
+      setDraftUrl('');
+    }
   }
 
   return (
