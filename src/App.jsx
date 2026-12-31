@@ -14,6 +14,17 @@ import { createT } from './i18n.js';
 const TABS = ['overview', 'projects', 'evidence', 'tasks', 'research', 'aiNews', 'settings'];
 const LANGUAGES = ['en', 'de', 'ar'];
 
+/** Only http(s) URLs may become a link — anything else is rendered as text. */
+function safeHref(url) {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
 function newId() {
   return typeof crypto !== 'undefined' && crypto.randomUUID
     ? crypto.randomUUID()
@@ -443,7 +454,17 @@ export default function App() {
                     {item.headline || item.title}
                     {item.headline ? (
                       <small className="mono" style={{ display: 'block' }}>
-                        {[item.date, item.source, item.url].filter(Boolean).join(' · ')}
+                        {[item.date, item.source].filter(Boolean).join(' · ')}
+                        {item.url && safeHref(item.url) ? (
+                          <>
+                            {' · '}
+                            <a href={safeHref(item.url)} target="_blank" rel="noopener noreferrer">
+                              {item.source || item.url}
+                            </a>
+                          </>
+                        ) : item.url ? (
+                          <> · {item.url}</>
+                        ) : null}
                       </small>
                     ) : null}
                   </span>
@@ -489,6 +510,14 @@ export default function App() {
                     {n.title}
                     <small className="mono" style={{ display: 'block' }}>
                       {[n.publishedAt, n.source, n.category].filter(Boolean).join(' · ')}
+                      {n.url && safeHref(n.url) ? (
+                        <>
+                          {' · '}
+                          <a href={safeHref(n.url)} target="_blank" rel="noopener noreferrer">
+                            {n.source || n.url}
+                          </a>
+                        </>
+                      ) : null}
                     </small>
                   </span>
                   <span className={`badge ${n.verificationState}`}>{t(n.verificationState)}</span>
