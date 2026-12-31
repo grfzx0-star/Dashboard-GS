@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { initialSnapshot, validateSnapshot, loadOrMigrate, saveState } from '../db.js';
+import { initialSnapshot, validateSnapshot, loadOrMigrate, saveState, saveStateIfRevision } from '../db.js';
 import { commitWithPersistence } from '../persistence.js';
 import { createMutationQueue } from '../mutationQueue.js';
 import { writeBlockedReason } from '../workspaceGuards.js';
@@ -83,18 +83,44 @@ export function useWorkspace() {
   const mutate = useCallback((updater) => queueRef.current(async () => {
     const blocked = blockedReason();
     if (blocked) { setError(blocked); return false; }
-    // R-03: another tab may have written since we last read. Refresh from
-    // IndexedDB so the updater is applied to the newest stored snapshot.
-    let base = latestRef.current;
-    try {
-      base = await loadOrMigrate();
-      latestRef.current = base;
-    } catch {
-      // storage unreadable — fall back to the in-memory snapshot
+
+    // R-03: read-modify-write with a revision check inside one transaction.
+    // A concurrent tab that wrote first makes saveStateIfRevision() refuse, we
+    // re-read once and re-apply the updater against the newer snapshot.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      let base = latestRef.current;
+      try {
+        base = await loadOrMigrate();
+      } catch {
+        // storage unreadable — fall back to the in-memory snapshot
+      }
+      const expected = typeof base.revision === 'number' ? base.revision : 0;
+
+      const next = updater(base);
+      if (!next) return false;
+
+      const check = validateSnapshot(next);
+      if (!check.ok) { setError(`Snapshot rejected: ${check.reason}`); return false; }
+
+      let result;
+      try {
+        result = await saveStateIfRevision(next, expected);
+      } catch (err) {
+        setError(`Save failed: ${err && err.message ? err.message : err}`);
+        return false;
+      }
+
+      if (result.ok) {
+        const saved = { ...next, revision: result.revision };
+        latestRef.current = saved;
+        setSnapshot(saved);
+        setError('');
+        return true;
+      }
+      // conflict — loop once more with the newer snapshot
     }
-    const next = updater(base);
-    if (!next) return false;
-    return persist(next);
+    setError('Another tab changed the workspace — the change was not saved. Reload and try again.');
+    return false;
   }).catch((err) => {
     setError(`Save failed: ${err && err.message ? err.message : err}`);
     return false;
