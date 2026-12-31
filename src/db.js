@@ -341,7 +341,6 @@ export const D8A_DATE = '2026-12-18T00:00:00Z';
 export function isPreD8aDemoLog(log) {
   return !!log
     && log.from === 'DEMO_DATA'
-    && log.to === 'PENDING_VERIFICATION'
     && typeof log.timestamp === 'number'
     && Number.isFinite(log.timestamp);
 }

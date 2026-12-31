@@ -243,9 +243,10 @@ describe('D8a — DEMO_DATA is a terminal state', () => {
     expect(r.reason).toContain('INVALID_TRANSITION');
   });
 
-  it('marks only the pre-D8a DEMO_DATA -> PENDING_VERIFICATION transition', () => {
+  it('recognises any DEMO_DATA log stored locally before D8a', () => {
     expect(isPreD8aDemoLog({ from: 'DEMO_DATA', to: 'PENDING_VERIFICATION', timestamp: 1 })).toBe(true);
-    expect(isPreD8aDemoLog({ from: 'DEMO_DATA', to: 'VERIFIED', timestamp: 1 })).toBe(false);
+    // a workspace written between #40 and #41 may carry this shape and must not reset
+    expect(isPreD8aDemoLog({ from: 'DEMO_DATA', to: 'VERIFIED', timestamp: 1 })).toBe(true);
     // no date cutoff: an already stored log is kept whatever its date
     expect(isPreD8aDemoLog({ from: 'DEMO_DATA', to: 'PENDING_VERIFICATION', timestamp: Date.parse('2026-12-31T00:00:00Z') })).toBe(true);
     expect(isPreD8aDemoLog({ from: 'DEMO_DATA', to: 'PENDING_VERIFICATION', timestamp: 'x' })).toBe(false);
@@ -312,10 +313,18 @@ describe('D8a — a log cannot claim the legacy exemption for itself', () => {
     expect(r.ok).toBe(true);
   });
 
-  it('rejects a forged legacy log with an illegal target', () => {
+  it('accepts a locally stored DEMO_DATA log whatever its target', () => {
     const r = validateSnapshot(base({
       evidence: [{ ...ev, state: 'VERIFIED', evidenceRef: 'r' }],
       verificationLogs: [{ id: 'l1', evidenceId: 'e1', from: 'DEMO_DATA', to: 'VERIFIED', timestamp: 1, legacy: true }],
+    }));
+    expect(r.ok).toBe(true);
+  });
+
+  it('still rejects a legacy flag on a non-DEMO_DATA log', () => {
+    const r = validateSnapshot(base({
+      evidence: [ev],
+      verificationLogs: [{ id: 'l1', evidenceId: 'e1', from: 'ASSUMPTION', to: 'VERIFIED', timestamp: 1, legacy: true }],
     }));
     expect(r.ok).toBe(false);
     expect(r.reason).toContain('INVALID_LEGACY_LOG');
