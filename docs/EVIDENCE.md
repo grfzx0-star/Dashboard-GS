@@ -4,8 +4,20 @@ Inventory of `E:\Dashboard-GS\.freepi`, reconciled against `main` (`c253ad1`).
 Collected 2026-12-31 with: `gh pr list --state merged`, `sha256sum`,
 `stat -c%s`, `find .freepi -type f | wc -l`, `du -sh`, `grep -cE`.
 
-The archive is **not** part of this repository and is **not** published. This
-file is the index only.
+The archive is outside this repository's working tree and is **not** published.
+This file is the index only.
+
+## Working-tree boundary (verified)
+
+```
+git rev-parse --show-toplevel   ->  E:/Dashboard-GS/Dashboard-GS/pwa
+cd /e/Dashboard-GS/.freepi && pwd -> E:/Dashboard-GS/.freepi
+```
+
+The archive sits at `E:/Dashboard-GS/.freepi`, **outside this repository's
+working tree**, so it is not tracked by Git and the `.gitignore` rule cannot
+apply to it. This is a working-tree boundary statement, not a claim about any
+other repository or parent directory.
 
 ## 0. Reading conventions
 
@@ -23,7 +35,7 @@ file is the index only.
 | Top-level files | 54 | `find .freepi -maxdepth 1 -type f \| wc -l` |
 | Top-level by extension | 21 `.md`, 11 `.json`, 10 `.mjs`, 9 `.ps1`, 2 `.txt`, 1 `.out` | `find … \| sed 's/.*\.//' \| sort \| uniq -c` |
 | `edge-profile/` | 157 MB, 473 images under `Default/` | `du -sh edge-profile` |
-| `screenshots/` | 5 PNG, 116 KB | `ls -l screenshots/` |
+| `screenshots/` | 5 PNG, 99,890 bytes (97.5 KiB); `du -sh` reports 116K due to block allocation | `stat -c '%s' screenshots/*.png` |
 | `downloads/` | 4 KB | `du -sh downloads` |
 
 ## 2. Verified facts — excluded from the repository
@@ -45,6 +57,10 @@ file is the index only.
 | `pwa-main-with-csp-6db2c2.png` | 28,714 | `6244d3263f947ec0526dd8c2d610fadf183f5c6652a4779e4594fdc1d4e7177e` | OBSOLETE — duplicate |
 | `pwa-main-with-csp-2-bfce8e.png` | 28,714 | `6244d3263f947ec0526dd8c2d610fadf183f5c6652a4779e4594fdc1d4e7177e` | OBSOLETE |
 
+Five 1440×900 PNG files, 99,890 bytes in total (97.5 KiB). Dimensions are read
+from the PNG IHDR chunk (bytes 16–23); `du -sh` shows 116K because the file
+system allocates in blocks, not because the files are larger.
+
 - Duplicates confirmed by checksum: 5 files → 3 unique images.
 - OBSOLETE: the captures show 6 tabs; `main` renders 8 (AI News from PR #9 and
   Reports from PR #24 are missing). They do not describe current behaviour.
@@ -54,7 +70,12 @@ file is the index only.
 
 The archive holds 21 markdown files, including six revisions of the PR #12 body
 (`pr12`, `pr12b`, `pr12body`, `pr12body2`, `pr12-patched-body`,
-`pr12-body-final`). That history is now recorded once in `docs/CHANGELOG.md`.
+`pr12-body-final`).
+
+That history is recorded in `docs/CHANGELOG.md`, which is added by this branch
+(`docs/archive-reconciliation`) and **is not merged into `main` yet**. Until it
+is merged, `docs/CHANGELOG.md` is a local draft and must not be cited as
+repository documentation.
 
 ## 5. Verified facts — reconciliation with `main`
 
@@ -73,8 +94,9 @@ The archive holds 21 markdown files, including six revisions of the PR #12 body
    `E:\Dashboard-GS\.freepi` outside Git before any machine clean-up. No backup
    was created by this change.
 2. **Rename `keys.mjs`** to `inspect-idb-keys.mjs` locally. The file was not renamed.
-3. **`.gitignore` is documentation, not a boundary** — the archive sits outside
-   this repository, so the `.freepi/` rule cannot protect it.
+3. **`.gitignore` is documentation, not a boundary** — the archive is outside
+   the working tree of this repository, so a `.freepi/` rule has no effect on
+   it and is recorded only for future layouts.
 4. Every new evidence entry records: absolute source path, size, SHA-256, and
    the PR or finding it supports.
 
@@ -117,3 +139,35 @@ The archive holds 21 markdown files, including six revisions of the PR #12 body
 | #26 | c253ad1218c0bec0f2bddcb70613d892d395a89f | 2026-12-31T16:30:53Z |
 
 #25 was closed without merge (`merged = false`) and is not part of this table.
+
+## 9. Reproducible commands
+
+```sh
+# Working-tree boundary
+git rev-parse --show-toplevel                 # E:/Dashboard-GS/Dashboard-GS/pwa
+cd /e/Dashboard-GS/.freepi && pwd             # E:/Dashboard-GS/.freepi
+
+# Archive inventory
+find .freepi -type f | wc -l                              # 2822
+find .freepi -maxdepth 1 -type f | wc -l                  # 54
+find .freepi -maxdepth 1 -type f | sed 's/.*\.//' | sort | uniq -c
+du -sh .freepi edge-profile downloads screenshots
+
+# File sizes and checksums
+cd .freepi/screenshots
+stat -c '%s %n' *.png                        # 99890 bytes total
+sha256sum *.png
+
+# Image dimensions (PNG IHDR, bytes 16..23)
+node -e "const fs=require('fs');for(const f of fs.readdirSync('.')){const b=fs.readFileSync(f);console.log(f,b.readUInt32BE(16)+'x'+b.readUInt32BE(20))}"
+
+# GitHub pull request metadata
+gh pr list --repo grfzx0-star/Dashboard-GS --state merged --limit 60 \
+  --json number,mergedAt,mergeCommit --jq 'length'                 # 25
+gh pr list --repo grfzx0-star/Dashboard-GS --state merged --limit 60 \
+  --json number,mergedAt,mergeCommit \
+  --jq '.[]|"#\(.number) \(.mergeCommit.oid) \(.mergedAt)"' | sort -n
+gh release view v1.0-rc --repo grfzx0-star/Dashboard-GS \
+  --json tagName,isPrerelease,targetCommitish
+gh pr view 25 --repo grfzx0-star/Dashboard-GS --json state,merged
+```

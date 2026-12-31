@@ -12,6 +12,8 @@ requests on `main`, verified against the GitHub API (25 merged pull requests:
   24 of the 25 merged pull requests landed on 2026-12-31; only #1 is from
   2026-12-18. A date sort would not describe the order the work arrived in.
 - **Baseline** — reflects `main` at `c253ad1` (merge of #26).
+- **Status** — this file is added by the `docs/archive-reconciliation` pull
+  request. It is a draft until that pull request is merged into `main`.
 - **GitHub Releases** (`v1.0-rc` at `0e58a68`) are point-in-time snapshots,
   referenced here, not a substitute for history.
 - Work that is not merged is not listed. It is added only after its number,
