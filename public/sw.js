@@ -33,7 +33,8 @@ self.addEventListener('fetch', (event) => {
       fetch(req)
         .then((res) => {
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('/index.html', copy));
+          // C-3: keep the write alive after the response has been handed back
+          event.waitUntil(caches.open(CACHE).then((c) => c.put('/index.html', copy)));
           return res;
         })
         .catch(() => caches.match('/index.html'))
@@ -47,7 +48,8 @@ self.addEventListener('fetch', (event) => {
       return fetch(req).then((res) => {
         if (res.ok) {
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
+          // C-3: keep the write alive after the response has been handed back
+          event.waitUntil(caches.open(CACHE).then((c) => c.put(req, copy)));
         }
         return res;
       });
