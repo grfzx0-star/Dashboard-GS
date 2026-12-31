@@ -159,3 +159,7 @@ input, select {
 .btn[disabled] { opacity: .45; cursor: not-allowed; }
 
 a { color: var(--electric-cyan); }
+
+/* Phase 0: wraps the active tab so `disabled` on the fieldset disables every
+   input and button inside it while the workspace is still loading. */
+.tab-panel { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
