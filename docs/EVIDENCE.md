@@ -142,32 +142,66 @@ repository documentation.
 
 ## 9. Reproducible commands
 
+Every figure in this file can be regenerated with the commands below.
+Start each block from the directory named in its first line.
+
+### Working-tree boundary
+
 ```sh
-# Working-tree boundary
-git rev-parse --show-toplevel                 # E:/Dashboard-GS/Dashboard-GS/pwa
-cd /e/Dashboard-GS/.freepi && pwd             # E:/Dashboard-GS/.freepi
+cd E:/Dashboard-GS/Dashboard-GS/pwa
+git rev-parse --show-toplevel       # E:/Dashboard-GS/Dashboard-GS/pwa
+cd E:/Dashboard-GS/.freepi && pwd   # E:/Dashboard-GS/.freepi
+```
 
-# Archive inventory
-find .freepi -type f | wc -l                              # 2822
-find .freepi -maxdepth 1 -type f | wc -l                  # 54
-find .freepi -maxdepth 1 -type f | sed 's/.*\.//' | sort | uniq -c
-du -sh .freepi edge-profile downloads screenshots
+### Archive inventory  (run inside the archive: `cd E:/Dashboard-GS/.freepi`)
 
-# File sizes and checksums
-cd .freepi/screenshots
-stat -c '%s %n' *.png                        # 99890 bytes total
+```sh
+find . -type f | wc -l                                    # 2822
+find . -maxdepth 1 -type f | wc -l                        # 54
+find . -maxdepth 1 -type f | sed 's/.*\.//' | sort | uniq -c
+du -sh edge-profile downloads screenshots                 # 157M / 4.0K / 116K
+```
+
+### File sizes and checksums  (run inside `screenshots/`)
+
+```sh
+stat -c '%s %n' *.png
+stat -c '%s' *.png | awk '{sum += $1} END {print sum " bytes"}'   # 99890 bytes
 sha256sum *.png
+```
 
-# Image dimensions (PNG IHDR, bytes 16..23)
-node -e "const fs=require('fs');for(const f of fs.readdirSync('.')){const b=fs.readFileSync(f);console.log(f,b.readUInt32BE(16)+'x'+b.readUInt32BE(20))}"
+### PNG dimensions — filtered, signature- and IHDR-checked  (inside `screenshots/`)
 
-# GitHub pull request metadata
+```sh
+node -e "
+const fs=require('fs');
+const SIG=Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]);
+for (const f of fs.readdirSync('.').filter(f=>f.toLowerCase().endsWith('.png')).sort()) {
+  const b=fs.readFileSync(f);
+  // 1) at least 24 bytes  2) 8-byte PNG signature
+  const okSig = b.length >= 24 && b.subarray(0,8).equals(SIG);
+  // 3) first chunk is IHDR  4) its length field is 13
+  const okIhdr = okSig && b.subarray(12,16).toString('ascii') === 'IHDR' && b.readUInt32BE(8) === 13;
+  console.log(f, okIhdr ? b.readUInt32BE(16)+'x'+b.readUInt32BE(20) : 'INVALID PNG STRUCTURE');
+}"
+# every file: 1440x900
+```
+
+### GitHub pull request metadata
+
+```sh
 gh pr list --repo grfzx0-star/Dashboard-GS --state merged --limit 60 \
-  --json number,mergedAt,mergeCommit --jq 'length'                 # 25
+  --json number,mergedAt,mergeCommit --jq 'length'                # 25
+
 gh pr list --repo grfzx0-star/Dashboard-GS --state merged --limit 60 \
   --json number,mergedAt,mergeCommit \
-  --jq '.[]|"#\(.number) \(.mergeCommit.oid) \(.mergedAt)"' | sort -n
+  --jq '.[] | [.number, .mergeCommit.oid, .mergedAt] | @tsv' | sort -n -k1,1
+# 1 ... 24, 26   (no #25)
+
 gh release view v1.0-rc --repo grfzx0-star/Dashboard-GS \
   --json tagName,isPrerelease,targetCommitish
-gh pr view 25 --repo grfzx0-star/Dashboard-GS --json state,merged
+
+gh pr view 25 --repo grfzx0-star/Dashboard-GS \
+  --json state,mergedAt,mergeCommit
+# {"state":"CLOSED","mergedAt":null,"mergeCommit":null}
 ```
