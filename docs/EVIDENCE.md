@@ -178,8 +178,9 @@ const fs=require('fs');
 const SIG=Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]);
 for (const f of fs.readdirSync('.').filter(f=>f.toLowerCase().endsWith('.png')).sort()) {
   const b=fs.readFileSync(f);
-  // 1) at least 24 bytes  2) 8-byte PNG signature
-  const okSig = b.length >= 24 && b.subarray(0,8).equals(SIG);
+  // 1) a complete IHDR: 8 signature + 4 length + 4 type + 13 data + 4 CRC = 33 bytes
+  // 2) the 8-byte PNG signature
+  const okSig = b.length >= 33 && b.subarray(0,8).equals(SIG);
   // 3) first chunk is IHDR  4) its length field is 13
   const okIhdr = okSig && b.subarray(12,16).toString('ascii') === 'IHDR' && b.readUInt32BE(8) === 13;
   console.log(f, okIhdr ? b.readUInt32BE(16)+'x'+b.readUInt32BE(20) : 'INVALID PNG STRUCTURE');
