@@ -6,14 +6,13 @@ import {
   validateTransition,
   applyTransition,
   filterByProject,
-  prepareImport,
   loadOrMigrate,
   saveState,
 } from './db.js';
 import { rowsToCSV } from './csv.js';
 import { createT } from './i18n.js';
 import { commitWithPersistence } from './persistence.js';
-import { handleImportResult, IMPORT_READ_ERROR } from './importHandler.js';
+import { bindFileReader } from './importHandler.js';
 
 const TABS = ['overview', 'projects', 'evidence', 'tasks', 'research', 'aiNews', 'settings'];
 const LANGUAGES = ['en', 'de', 'ar'];
@@ -189,15 +188,7 @@ export default function App() {
   function importJson(event) {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      // C-4: rules extracted so the import flow is unit-tested
-      handleImportResult(prepareImport(reader.result), { commit, setError });
-    };
-    reader.onerror = () => {
-      // C-4: a FileReader that cannot read the file no longer fails silently
-      setError(IMPORT_READ_ERROR);
-    };
+    const reader = bindFileReader(new FileReader(), { commit, setError });
     reader.readAsText(file);
     event.target.value = '';
   }
