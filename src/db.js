@@ -574,7 +574,10 @@ export async function loadOrMigrate() {
         // lost the race — read the newer state instead of returning a stale one
         console.warn('Migration write skipped: another writer got there first.');
         const fresh = await loadState();
-        if (fresh) return migrateLegacyNews(migrateSnapshot(fresh));
+        if (fresh) {
+          const candidate = markLegacyLogs(migrateLegacyNews(migrateSnapshot(fresh)));
+          if (validateSnapshot(candidate).ok) return candidate;
+        }
       } catch (err) {
         console.warn('Failed to persist migrated snapshot:', err);
       }

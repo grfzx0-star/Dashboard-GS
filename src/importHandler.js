@@ -68,11 +68,11 @@ export function stageImportResult(result, { onStaged, setError }) {
  * Applies a staged snapshot. Awaits the commit so the caller can tell success
  * from failure — the import is only reported as done once IndexedDB has it.
  */
-export async function applyStagedImport(state, { commit, setError }) {
+export async function applyStagedImport(state, { commit, setError, expectedRevision } = {}) {
   if (!state) return false;
   let ok = false;
   try {
-    ok = await commit(state);
+    ok = expectedRevision === undefined ? await commit(state) : await commit(state, { expectedRevision });
   } catch (err) {
     setError(`Import failed: ${err && err.message ? err.message : err}`);
     return false;

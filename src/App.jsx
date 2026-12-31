@@ -85,14 +85,14 @@ export default function App() {
     setImportMessage('');
     const reader = bindStagingFileReader(new FileReader(), {
       setError,
-      onStaged: (state) => setStaged({ state, summary: summarizeImport(state) }),
+      onStaged: (state) => setStaged({ state, summary: summarizeImport(state), baseRevision: snapshot.revision }),
     });
     reader.readAsText(file);
   }
 
   async function confirmImport() {
     if (!staged) return;
-    const ok = await applyStagedImport(staged.state, { commit, setError });
+    const ok = await applyStagedImport(staged.state, { commit, setError, expectedRevision: staged.baseRevision });
     if (ok) {
       setStaged(null);
       setImportMessage(t('importApplied'));
