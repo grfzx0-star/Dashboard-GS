@@ -483,8 +483,14 @@ describe('D10 — repeated restore cycles keep working', () => {
     const second = prepareImport(JSON.stringify(reverified));
     expect(second.ok).toBe(true);
 
-    const third = prepareImport(JSON.stringify(second.state));
+    const reverifiedAgain = {
+      ...second.state,
+      evidence: [{ ...second.state.evidence[0], state: 'VERIFIED', evidenceRef: 'EVD-3' }],
+    };
+    const third = prepareImport(JSON.stringify(reverifiedAgain));
     expect(third.ok).toBe(true);
+    // three resets over three cycles
+    expect(third.state.verificationLogs.filter((l) => l.event === 'import_reset')).toHaveLength(3);
 
     // every reset got its own id
     const ids = third.state.verificationLogs.map((l) => l.id);

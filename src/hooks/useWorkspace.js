@@ -67,7 +67,7 @@ export function useWorkspace() {
   }, []);
 
   /** Replace the whole snapshot (used by the import path). */
-  const commit = useCallback((next) => queueRef.current(async () => {
+  const commit = useCallback((next, options = {}) => queueRef.current(async () => {
     const blocked = blockedReason();
     if (blocked) { setError(blocked); return false; }
 
@@ -76,10 +76,15 @@ export function useWorkspace() {
 
     // R-03: the import path goes through the same compare-and-set write.
     let expected = typeof latestRef.current.revision === 'number' ? latestRef.current.revision : 0;
-    try {
-      const base = await loadOrMigrate();
-      expected = typeof base.revision === 'number' ? base.revision : 0;
-    } catch { /* keep the in-memory revision */ }
+    if (typeof options.expectedRevision === 'number') {
+      // the preview was built on that revision — refuse if it moved meanwhile
+      expected = options.expectedRevision;
+    } else {
+      try {
+        const base = await loadOrMigrate();
+        expected = typeof base.revision === 'number' ? base.revision : 0;
+      } catch { /* keep the in-memory revision */ }
+    }
 
     const result = await saveStateIfRevision(next, expected);
     if (!result.ok) {
