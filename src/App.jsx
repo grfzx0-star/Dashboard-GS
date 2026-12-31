@@ -11,9 +11,10 @@ import { EvidenceTab } from './tabs/EvidenceTab.jsx';
 import { TasksTab } from './tabs/TasksTab.jsx';
 import { ResearchTab } from './tabs/ResearchTab.jsx';
 import { AiNewsTab } from './tabs/AiNewsTab.jsx';
+import { ReportsTab } from './tabs/ReportsTab.jsx';
 import { SettingsTab } from './tabs/SettingsTab.jsx';
 
-const TABS = ['overview', 'projects', 'evidence', 'tasks', 'research', 'aiNews', 'settings'];
+const TABS = ['overview', 'projects', 'evidence', 'tasks', 'research', 'aiNews', 'reports', 'settings'];
 const LANGUAGES = ['en', 'de', 'ar'];
 
 /** Maps a tab key to its component. Each tab owns its own draft state. */
@@ -24,6 +25,7 @@ const TAB_VIEWS = {
   tasks: TasksTab,
   research: ResearchTab,
   aiNews: AiNewsTab,
+  reports: ReportsTab,
   settings: SettingsTab,
 };
 

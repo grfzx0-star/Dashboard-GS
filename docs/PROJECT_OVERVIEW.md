@@ -26,7 +26,7 @@ Transparency| Demo data must never be presented as verified evidence.
 
 The module list below separates what the code implements from what is only planned.
 The implemented set is the `TABS` array in `src/App.jsx`
-(`['overview', 'projects', 'evidence', 'tasks', 'research', 'aiNews', 'settings']`).
+(`['overview', 'projects', 'evidence', 'tasks', 'research', 'aiNews', 'reports', 'settings']`).
 
 Implemented (reachable tabs):
 
@@ -36,13 +36,14 @@ Implemented (reachable tabs):
 4. Technical Research
 5. Evidence & Verification
 6. Tasks & Activity
-7. Settings
+7. Reports — per-project summary, verification-state counters, CSV/JSON export
+   (`src/reports.js` + `src/tabs/ReportsTab.jsx`)
+8. Settings
 
 Planned only — the labels exist in `src/i18n.js` and resolve to the
 "coming soon" state; there is no module implementation:
 
-8. Favorites
-9. Reports
+9. Favorites
 10. Governance
 
 4. Technology and Data Architecture
