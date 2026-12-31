@@ -8,10 +8,13 @@ requests on `main`, verified against the GitHub API (27 merged pull requests:
 
 - **Verified facts** — every entry was read from the GitHub API: pull request
   number, merge commit SHA, merged state. Nothing here is inferred.
-- **Ordering** — by pull request number, which follows the merge ancestry.
-  26 of the 27 merged pull requests landed on 2026-12-31; only #1 is from
-  2026-12-18. A date sort would not describe the order the work arrived in.
-- **Baseline** — reflects `main` at `90fd333` (merge of #27).
+- **Ordering** — by pull request number, descending (not merge order: #28
+  merged before #27). 26 of the 27 merged pull requests landed on 2026-12-31;
+  only #1 is from 2026-12-18, so a date sort would not describe the order the
+  work arrived in.
+- **Original baseline** — `c253ad1` (merge of #26), when this changelog
+  was initially prepared.
+- **Current baseline** — `90fd333` (merge of #27).
 - **GitHub Releases** (`v1.0-rc` at `0e58a68`) are point-in-time snapshots,
   referenced here, not a substitute for history.
 - Work that is not merged is not listed. It is added only after its number,

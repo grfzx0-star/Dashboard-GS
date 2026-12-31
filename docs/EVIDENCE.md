@@ -109,6 +109,8 @@ That history is recorded in `docs/CHANGELOG.md`, merged into `main` with PR #28
 
 ## 8. Verified facts — merged pull requests (merge commit, mergedAt)
 
+27 merged pull requests (#1 … #28 without #25).
+
 | PR | merge commit | mergedAt |
 | --- | --- | --- |
 | #1 | b8e4308acbbf07cd2b0e81eb7eb40f73b2d2a755 | 2026-12-18T01:43:36Z |
@@ -136,6 +138,8 @@ That history is recorded in `docs/CHANGELOG.md`, merged into `main` with PR #28
 | #23 | 0e58a688c499fe77f8c7f1c0a91062c3dd75bdcc | 2026-12-31T15:52:23Z |
 | #24 | 232f2d3e075e9e8b534909ee638ed6f8b13a04b1 | 2026-12-31T16:09:25Z |
 | #26 | c253ad1218c0bec0f2bddcb70613d892d395a89f | 2026-12-31T16:30:53Z |
+| #27 | 90fd3333469cb86dc2870255cc7ecac1389d77f7 | 2026-12-31T17:17:06Z |
+| #28 | 771adab9fbffefad5428c4947a017013bece9c53 | 2026-12-31T17:13:32Z |
 
 #25 was closed without merge (`merged = false`) and is not part of this table.
 
