@@ -12,6 +12,7 @@ import {
 } from './db.js';
 import { rowsToCSV } from './csv.js';
 import { createT } from './i18n.js';
+import { commitWithPersistence } from './persistence.js';
 
 const TABS = ['overview', 'projects', 'evidence', 'tasks', 'research', 'aiNews', 'settings'];
 const LANGUAGES = ['en', 'de', 'ar'];
@@ -95,15 +96,7 @@ export default function App() {
       setError(`Snapshot rejected: ${check.reason}`);
       return false;
     }
-    setSnapshot(next);
-    try {
-      await saveState(next);
-      setError('');
-      return true;
-    } catch (err) {
-      setError(`Save failed: ${err && err.message ? err.message : err}`);
-      return false;
-    }
+    return commitWithPersistence(next, { saveState, setSnapshot, setError });
   }
 
   function addProject() {
