@@ -85,7 +85,7 @@ export default function App() {
     setImportMessage('');
     const reader = bindStagingFileReader(new FileReader(), {
       setError,
-      onStaged: (state) => setStaged({ state, summary: summarizeImport(state), baseRevision: snapshot.revision }),
+      onStaged: (state) => setStaged({ state, summary: summarizeImport(state), baseRevision: typeof snapshot.revision === 'number' ? snapshot.revision : 0 }),
     });
     reader.readAsText(file);
   }
