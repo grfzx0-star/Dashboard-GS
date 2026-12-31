@@ -139,9 +139,11 @@ export function validateSnapshot(obj) {
     }
     // R-02: a known pair of states is not enough — the transition must be allowed.
     // A log may only claim the pre-D8a exemption if it really is that record.
-    if (log.legacy) {
+    if (log.event === 'import_reset') {
+      // a demotion recorded by the import path is not a state-machine move
+    } else if (log.legacy) {
       if (!isLegacyDemoLog(log)) {
-        return { ok: false, reason: `INVALID_LEGACY_LOG: "${log.id || '?'}" claims the D8a exemption but is not a DEMO_DATA -> PENDING_VERIFICATION log` };
+        return { ok: false, reason: `INVALID_LEGACY_LOG: "${log.id || '?'}" claims the legacy exemption but is not a DEMO_DATA log` };
       }
     } else if (!canTransition(log.from, log.to)) {
       return { ok: false, reason: `INVALID_TRANSITION: "${log.id || '?'}" cannot go from ${log.from} to ${log.to}` };
@@ -479,14 +481,59 @@ export function prepareImport(text) {
   }
   const migrated = migrateLegacyNews(migrateSnapshot(parsed));
   if (migrated && migrated.activeProjectId === undefined) migrated.activeProjectId = null;
-  // An imported file may not claim the local exemption: strip the flag and
-  // let the current transition rules judge every log.
-  const stripped = migrated && Array.isArray(migrated.verificationLogs)
-    ? { ...migrated, verificationLogs: migrated.verificationLogs.map((l) => { if (l && l.legacy) { const { legacy, ...rest } = l; return rest; } return l; }) }
-    : migrated;
-  const check = validateSnapshot(stripped);
+  const prepared = prepareImportedState(migrated);
+  const check = validateSnapshot(prepared);
   if (!check.ok) return { ok: false, reason: `Invalid snapshot: ${check.reason}` };
-  return { ok: true, state: stripped };
+  return { ok: true, state: prepared };
+}
+
+/**
+ * D10: nothing arrives as VERIFIED. Every imported VERIFIED record (evidence
+ * and news) is demoted to PENDING_VERIFICATION and the evidence case records an
+ * `import_reset` event, so the demotion is visible in the history.
+ *
+ * Imported flags are never trusted: `legacy`, `event` and `revision` are
+ * stripped before the file is examined.
+ */
+export function prepareImportedState(state) {
+  if (!state || typeof state !== 'object') return state;
+
+  const now = Date.now();
+  const logs = [];
+
+  const evidence = (Array.isArray(state.evidence) ? state.evidence : []).map((e) => {
+    if (!e || e.state !== 'VERIFIED') return e;           // DEMO_DATA stays DEMO_DATA
+    logs.push({
+      id: `import-reset-${e.id}`,
+      evidenceId: e.id,
+      from: 'VERIFIED',
+      to: 'PENDING_VERIFICATION',
+      reason: 'import_reset',
+      actor: 'import',
+      event: 'import_reset',
+      timestamp: now,
+    });
+    return { ...e, state: 'PENDING_VERIFICATION' };
+  });
+
+  const newsItems = (Array.isArray(state.newsItems) ? state.newsItems : []).map((n) =>
+    n && n.verificationState === 'VERIFIED' ? { ...n, verificationState: 'PENDING_VERIFICATION' } : n
+  );
+
+  const verificationLogs = [
+    ...(Array.isArray(state.verificationLogs) ? state.verificationLogs : []).map((l) => {
+      if (!l || typeof l !== 'object') return l;
+      const { legacy, event, ...rest } = l;      // incoming flags are never trusted
+      // ... but real DEMO_DATA history is re-marked here, so a workspace can
+      // re-import its own export.
+      return isLegacyDemoLog(rest) ? { ...rest, legacy: true } : rest;
+    }),
+    ...logs,
+  ];
+
+  // revision is assigned locally, never taken from the file
+  const { revision, ...rest } = state;
+  return { ...rest, evidence, newsItems, verificationLogs };
 }
 
 export async function loadOrMigrate() {
@@ -508,7 +555,9 @@ export async function loadOrMigrate() {
   if (check.ok) {
     if (current !== existing) {
       try {
-        await saveState(current);
+        const expected = typeof existing.revision === 'number' ? existing.revision : 0;
+        const res = await saveStateIfRevision(current, expected);
+        if (!res.ok) console.warn('Migration write skipped: another writer got there first.');
       } catch (err) {
         console.warn('Failed to persist migrated snapshot:', err);
       }

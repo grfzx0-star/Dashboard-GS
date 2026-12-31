@@ -282,20 +282,21 @@ describe('D8a — prepareImport keeps pre-D8a exports importable', () => {
     settings: { language: 'en' },
   };
 
-  it('rejects an export that contains the pre-D8a transition', () => {
+  it('imports its own export and re-marks the DEMO_DATA history', () => {
     const r = prepareImport(JSON.stringify(legacyExport));
+    expect(r.ok).toBe(true);
+    expect(r.state.verificationLogs[0].legacy).toBe(true);
+  });
+
+  it('ignores an incoming legacy flag (it is re-derived, not trusted)', () => {
+    const forged = { ...legacyExport, verificationLogs: [{ ...legacyExport.verificationLogs[0], from: 'ASSUMPTION', to: 'VERIFIED', legacy: true }] };
+    const r = prepareImport(JSON.stringify(forged));
     expect(r.ok).toBe(false);
     expect(r.reason).toContain('INVALID_TRANSITION');
   });
 
-  it('strips an incoming legacy flag so it cannot buy an exemption', () => {
-    const withFlag = { ...legacyExport, verificationLogs: [{ ...legacyExport.verificationLogs[0], legacy: true }] };
-    const r = prepareImport(JSON.stringify(withFlag));
-    expect(r.ok).toBe(false);
-  });
-
-  it('still rejects an illegal transition in a new export', () => {
-    const bad = { ...legacyExport, verificationLogs: [{ ...legacyExport.verificationLogs[0], timestamp: Date.now() }] };
+  it('rejects an illegal transition that is not DEMO_DATA history', () => {
+    const bad = { ...legacyExport, verificationLogs: [{ ...legacyExport.verificationLogs[0], from: 'ASSUMPTION', to: 'VERIFIED' }] };
     const r = prepareImport(JSON.stringify(bad));
     expect(r.ok).toBe(false);
     expect(r.reason).toContain('INVALID_TRANSITION');
@@ -336,5 +337,61 @@ describe('D8a — a log cannot claim the legacy exemption for itself', () => {
       verificationLogs: [{ id: 'l1', evidenceId: 'e1', from: 'DEMO_DATA', to: 'PENDING_VERIFICATION', timestamp: 1, legacy: true }],
     }));
     expect(r.ok).toBe(true);
+  });
+});
+
+describe('D10 — nothing arrives as VERIFIED', () => {
+  const baseState = {
+    schemaVersion: 3,
+    projects: [{ id: 'p1', name: 'Alpha', createdAt: 1 }],
+    activeProjectId: 'p1',
+    evidence: [
+      { id: 'e1', projectId: 'p1', title: 'forged', state: 'VERIFIED', evidenceRef: 'made up' },
+      { id: 'e2', projectId: 'p1', title: 'demo', state: 'DEMO_DATA', evidenceRef: '' },
+    ],
+    tasks: [], research: [],
+    newsItems: [{ id: 'n1', projectId: 'p1', title: 'N', verificationState: 'VERIFIED', evidenceRef: 'whatever' }],
+    verificationLogs: [],
+    settings: { language: 'en' },
+  };
+
+  it('demotes an imported VERIFIED evidence that has no history at all', () => {
+    const r = prepareImport(JSON.stringify(baseState));
+    expect(r.ok).toBe(true);
+    const ev = r.state.evidence.find((e) => e.id === 'e1');
+    expect(ev.state).toBe('PENDING_VERIFICATION');
+  });
+
+  it('records the demotion as an import_reset event', () => {
+    const r = prepareImport(JSON.stringify(baseState));
+    const log = r.state.verificationLogs.find((l) => l.event === 'import_reset');
+    expect(log).toBeTruthy();
+    expect(log.evidenceId).toBe('e1');
+    expect(log.from).toBe('VERIFIED');
+    expect(log.to).toBe('PENDING_VERIFICATION');
+  });
+
+  it('demotes an imported VERIFIED news item too', () => {
+    const r = prepareImport(JSON.stringify(baseState));
+    expect(r.state.newsItems[0].verificationState).toBe('PENDING_VERIFICATION');
+  });
+
+  it('leaves DEMO_DATA as DEMO_DATA (D8a)', () => {
+    const r = prepareImport(JSON.stringify(baseState));
+    expect(r.state.evidence.find((e) => e.id === 'e2').state).toBe('DEMO_DATA');
+  });
+
+  it('ignores a revision value coming from the file', () => {
+    const r = prepareImport(JSON.stringify({ ...baseState, revision: 99 }));
+    expect(r.state.revision).toBeUndefined();
+  });
+
+  it('export -> import -> restore keeps the workspace and re-demotes VERIFIED', () => {
+    const exported = JSON.stringify(baseState);
+    const imported = prepareImport(exported);
+    expect(imported.ok).toBe(true);
+    expect(imported.state.projects).toHaveLength(1);
+    expect(imported.state.evidence).toHaveLength(2);
+    expect(imported.state.evidence.filter((e) => e.state === 'VERIFIED')).toHaveLength(0);
   });
 });
