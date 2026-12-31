@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { filterByProject } from './db.js';
 import { rowsToCSV } from './csv.js';
 import { createT } from './i18n.js';
-import { bindFileReader } from './importHandler.js';
+import { applyStagedImport, bindStagingFileReader, checkImportSize, summarizeImport } from './importHandler.js';
+import { StatCard } from './ui/badges.jsx';
 import { useWorkspace } from './hooks/useWorkspace.js';
 import { download } from './utils.js';
 import { OverviewTab } from './tabs/OverviewTab.jsx';
@@ -33,6 +34,8 @@ export default function App() {
   const { snapshot, status, error, setError, commit, mutate } = useWorkspace();
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [tab, setTab] = useState('overview');
+  const [staged, setStaged] = useState(null);
+  const [importMessage, setImportMessage] = useState('');
   const fileRef = useRef(null);
 
   const lang = snapshot.settings.language;
@@ -68,9 +71,35 @@ export default function App() {
   function importJson(event) {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
-    const reader = bindFileReader(new FileReader(), { commit, setError });
-    reader.readAsText(file);
     event.target.value = '';
+
+    // Size guard: refuse before the file is read into memory.
+    const tooBig = checkImportSize(file);
+    if (tooBig) {
+      setError(tooBig);
+      return;
+    }
+
+    setImportMessage('');
+    const reader = bindStagingFileReader(new FileReader(), {
+      setError,
+      onStaged: (state) => setStaged({ state, summary: summarizeImport(state) }),
+    });
+    reader.readAsText(file);
+  }
+
+  async function confirmImport() {
+    if (!staged) return;
+    const ok = await applyStagedImport(staged.state, { commit, setError });
+    if (ok) {
+      setStaged(null);
+      setImportMessage('Import applied.');
+    }
+  }
+
+  function cancelImport() {
+    setStaged(null);
+    setImportMessage('');
   }
 
   return (
@@ -131,6 +160,33 @@ export default function App() {
           </p>
         ) : null}
         {error ? <p className="error" role="alert">{error}</p> : null}
+
+        {importMessage ? <p className="notice" role="status">{importMessage}</p> : null}
+
+        {staged ? (
+          <section className="card" aria-label="Import preview">
+            <h2>Import preview</h2>
+            <p className="notice">
+              Confirming will replace the current workspace with the counts below.
+            </p>
+            <ul className="list">
+              <StatCard label={t('projects')} value={staged.summary.projects} />
+              <StatCard label={t('evidence')} value={staged.summary.evidence} />
+              <StatCard label={t('tasks')} value={staged.summary.tasks} />
+              <StatCard label={t('research')} value={staged.summary.research} />
+              <StatCard label={t('aiNews')} value={staged.summary.newsItems} />
+              <StatCard label={t('verification')} value={staged.summary.verificationLogs} />
+            </ul>
+            <div className="row" style={{ marginTop: 12 }}>
+              <button className="btn" type="button" disabled={notReady} onClick={confirmImport}>
+                Confirm Import
+              </button>
+              <button className="btn secondary" type="button" onClick={cancelImport}>
+                {t('cancel')}
+              </button>
+            </div>
+          </section>
+        ) : null}
 
         {/* `disabled` on a fieldset disables every input and button inside it. */}
         <fieldset className="tab-panel" disabled={notReady}>
