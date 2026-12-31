@@ -41,7 +41,7 @@ Scope note: the pipeline called by the React handler is fully unit-tested
 | --- | --- | --- | --- | --- | --- |
 | C-1 | `validateSnapshot()` threw a `TypeError` on `null` entries instead of returning `{ ok: false, reason }` | P2 | closed | `be4aaad` (PR #13) | Null/primitive entries guarded; assertions in `src/db.test.js` |
 | C-2 | `commit()` set UI state before `await saveState()` | P2 | closed | `c4eeb13` (PR #14) | `src/persistence.test.js` — save-before-state order asserted, previous state kept when the save fails, non-Error rejection becomes text |
-| C-3 | `cache.put()` not inside `event.waitUntil()` in `public/sw.js` | P2 | **partial** | `7c3068f` (PR #14) | Cache writes now inside `event.waitUntil()`. **No automated Service Worker test exists.** |
+| C-3 | `cache.put()` not inside `event.waitUntil()` in `public/sw.js` | P2 | closed | `7c3068f` (PR #14) | Cache writes now inside `event.waitUntil()`. Covered by `src/sw.test.js` (10 tests): install precache without `skipWaiting`, activate cache cleanup, `SKIP_WAITING` message, non-GET and cross-origin passthrough, navigation cached via `event.waitUntil`, offline fallback to `/index.html`, cache-miss fetch-and-store, cache hit without network, non-ok response not cached. |
 | C-4 | `FileReader` had no `onerror` | P2 | closed | `7c3068f` (PR #14) | `handleImportResult` + `bindFileReader()`; read-error constant and defensive null result asserted in `src/importHandler.test.js` |
 | I5 | The reader error path was never executed by a test | P3 | closed | `dbc0155` (PR #15) | `bindFileReader()` makes `reader.onerror` reachable from a test; the real error handler is exercised, not just the result mapping |
 
@@ -111,7 +111,7 @@ branch is green.
 Not covered by this evidence:
 
 - Browser-driven end-to-end run (no Playwright/CDP harness executed in this pass).
-- Service Worker behaviour (C-3 test gap above).
+- Service Worker behaviour in a real browser — `src/sw.test.js` runs the worker against a mocked scope, not in a browser.
 - Production deployment, publishing or release — see section 8 of `PROJECT_OVERVIEW.md`.
 
 ---
@@ -124,9 +124,8 @@ Not covered by this evidence:
 
 ## 8. Remaining work
 
-1. **C-3 test gap** — add an automated test for the `public/sw.js` paths.
-2. **G-5** — rebase PR #2 onto `main` to resolve the `README.md` conflict, then merge or close it.
-3. **G-1 … G-4** — external multi-harness research, tracked outside this repository.
+1. **G-5** — rebase PR #2 onto `main` to resolve the `README.md` conflict, then merge or close it.
+2. **G-1 … G-4** — external multi-harness research, tracked outside this repository.
 
 ---
 
