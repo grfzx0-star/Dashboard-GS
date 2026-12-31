@@ -3,6 +3,7 @@ import {
   MAX_IMPORT_BYTES,
   IMPORT_TOO_LARGE,
   IMPORT_READ_ERROR,
+  IMPORT_SIZE_UNKNOWN,
   checkImportSize,
   summarizeImport,
   stageImportResult,
@@ -34,10 +35,16 @@ describe('Phase 0 — import size guard', () => {
     expect(checkImportSize({ size: MAX_IMPORT_BYTES })).toBeNull();
   });
 
-  it('accepts a small file and tolerates a missing size', () => {
+  it('accepts a small file', () => {
     expect(checkImportSize({ size: 10 })).toBeNull();
-    expect(checkImportSize({})).toBeNull();
-    expect(checkImportSize(null)).toBeNull();
+  });
+
+  it('refuses a file whose size cannot be read (fail closed)', () => {
+    expect(checkImportSize({})).toBe(IMPORT_SIZE_UNKNOWN);
+    expect(checkImportSize(null)).toBe(IMPORT_SIZE_UNKNOWN);
+    expect(checkImportSize({ size: 'big' })).toBe(IMPORT_SIZE_UNKNOWN);
+    expect(checkImportSize({ size: NaN })).toBe(IMPORT_SIZE_UNKNOWN);
+    expect(checkImportSize({ size: -1 })).toBe(IMPORT_SIZE_UNKNOWN);
   });
 
   it('the limit is 5 * 1024 * 1024 bytes', () => {
