@@ -388,6 +388,8 @@ export default function App() {
                     date,
                     source,
                     url,
+                    content: '',
+                    createdAt: Date.now(),
                     title: legacy || headline,
                   }));
                   setDraftDate('');
