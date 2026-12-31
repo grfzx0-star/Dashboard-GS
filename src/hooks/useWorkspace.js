@@ -67,10 +67,30 @@ export function useWorkspace() {
   }, []);
 
   /** Replace the whole snapshot (used by the import path). */
-  const commit = useCallback((next) => queueRef.current(() => {
+  const commit = useCallback((next) => queueRef.current(async () => {
     const blocked = blockedReason();
     if (blocked) { setError(blocked); return false; }
-    return persist(next);
+
+    const check = validateSnapshot(next);
+    if (!check.ok) { setError(`Snapshot rejected: ${check.reason}`); return false; }
+
+    // R-03: the import path goes through the same compare-and-set write.
+    let expected = typeof latestRef.current.revision === 'number' ? latestRef.current.revision : 0;
+    try {
+      const base = await loadOrMigrate();
+      expected = typeof base.revision === 'number' ? base.revision : 0;
+    } catch { /* keep the in-memory revision */ }
+
+    const result = await saveStateIfRevision(next, expected);
+    if (!result.ok) {
+      setError('Another tab changed the workspace — the import was not saved. Reload and try again.');
+      return false;
+    }
+    const saved = { ...next, revision: result.revision };
+    latestRef.current = saved;
+    setSnapshot(saved);
+    setError('');
+    return true;
   }).catch((err) => {
     setError(`Save failed: ${err && err.message ? err.message : err}`);
     return false;
