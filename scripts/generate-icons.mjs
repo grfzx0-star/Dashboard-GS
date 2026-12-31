@@ -48,8 +48,9 @@ function encodePng(width, height, pixels) {
 
 function drawIcon(size) {
   const rows = [];
-  // Content stays inside the middle 80% so it survives "maskable" cropping.
-  const pad = Math.round(size * 0.1);
+  // Maskable safe zone: Android/Chrome crop to a circle of 80% diameter, so the
+  // artwork must sit inside the middle ~56% of the square (22% padding per side).
+  const pad = Math.round(size * 0.22);
   const inner = size - pad * 2;
 
   const barCount = 3;
