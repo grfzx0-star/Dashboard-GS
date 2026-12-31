@@ -42,22 +42,40 @@ export function buildProjectReport(snapshot, projectId) {
   };
 }
 
-/** Report for every project, plus the active-project summary. */
-export function buildReport(snapshot) {
+/**
+ * Report for every project, plus the active-project summary.
+ *
+ * Pure: the caller supplies the timestamp. `buildReport(snapshot)` leaves
+ * `generatedAt` null so two calls on the same snapshot compare equal.
+ */
+export function buildReport(snapshot, generatedAt = null) {
   const projects = (snapshot.projects || []).map((p) => buildProjectReport(snapshot, p.id));
   const active = projects.find((p) => p.projectId === snapshot.activeProjectId) || null;
   return {
-    generatedAt: Date.now(),
+    generatedAt,
     activeProjectId: snapshot.activeProjectId || null,
     projects,
     active,
   };
 }
 
+/**
+ * The payload written by the JSON export: the active project only.
+ *
+ * The CSV export stays one row per project (each row already filtered by
+ * `filterByProject`); the JSON export is deliberately scoped to the active
+ * project so a single file never carries another project's records.
+ */
+export function activeReportPayload(report, generatedAt = null) {
+  if (!report || !report.active) return null;
+  return { generatedAt, activeProjectId: report.activeProjectId, project: report.active };
+}
+
 /** Header row for the CSV export. */
 export const REPORT_HEADER = [
   'projectId', 'project', 'evidence', 'verified', 'pending', 'assumption', 'demo',
-  'news', 'tasks', 'research',
+  'news', 'news_verified', 'news_pending', 'news_assumption', 'news_demo',
+  'tasks', 'research',
 ];
 
 /** Flat rows for the CSV export — one row per project. */
@@ -71,6 +89,10 @@ export function reportRows(report) {
     p.evidenceByState.ASSUMPTION,
     p.evidenceByState.DEMO_DATA,
     p.counts.news,
+    p.newsByState.VERIFIED,
+    p.newsByState.PENDING_VERIFICATION,
+    p.newsByState.ASSUMPTION,
+    p.newsByState.DEMO_DATA,
     p.counts.tasks,
     p.counts.research,
   ]);

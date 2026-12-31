@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { VERIFICATION_STATES } from './db.js';
-import { countByState, buildProjectReport, buildReport, reportRows, REPORT_HEADER } from './reports.js';
+import {
+  countByState, buildProjectReport, buildReport, reportRows, REPORT_HEADER, activeReportPayload,
+} from './reports.js';
 
 function snap(overrides = {}) {
   return {
@@ -132,8 +134,10 @@ describe('reports — buildReport', () => {
     expect(report.active.counts.news).toBe(0);
   });
 
-  it('stamps generatedAt', () => {
-    expect(typeof buildReport(snap()).generatedAt).toBe('number');
+  it('is pure: generatedAt comes from the caller, null by default', () => {
+    expect(buildReport(snap()).generatedAt).toBeNull();
+    expect(buildReport(snap(), 1700000000000).generatedAt).toBe(1700000000000);
+    expect(buildReport(snap())).toEqual(buildReport(snap()));
   });
 });
 
@@ -144,13 +148,36 @@ describe('reports — CSV rows', () => {
     rows.forEach((row) => expect(row).toHaveLength(REPORT_HEADER.length));
   });
 
-  it('keeps the state columns separated in the row', () => {
+  it('keeps the state columns separated in the row (evidence and news)', () => {
     const [alpha] = reportRows(buildReport(snap()));
-    // projectId, name, evidence, VERIFIED, PENDING, ASSUMPTION, DEMO_DATA, news, tasks, research
-    expect(alpha).toEqual(['p1', 'Alpha', 3, 2, 0, 0, 1, 1, 1, 1]);
+    // projectId, name, evidence, ev VERIFIED/PENDING/ASSUMPTION/DEMO,
+    // news, news VERIFIED/PENDING/ASSUMPTION/DEMO, tasks, research
+    expect(alpha).toEqual(['p1', 'Alpha', 3, 2, 0, 0, 1, 1, 0, 0, 0, 1, 1, 1]);
   });
 
   it('an empty report produces no rows', () => {
     expect(reportRows({ projects: [] })).toEqual([]);
+  });
+});
+
+describe('reports — JSON export payload is scoped to the active project', () => {
+  it('carries only the active project', () => {
+    const payload = activeReportPayload(buildReport(snap()), 42);
+    expect(payload.generatedAt).toBe(42);
+    expect(payload.project.name).toBe('Alpha');
+    expect(payload.project.projectId).toBe('p1');
+    expect(payload).not.toHaveProperty('projects');
+    expect(JSON.stringify(payload)).not.toContain('Beta');
+  });
+
+  it('returns null when no project is active', () => {
+    expect(activeReportPayload(buildReport(snap({ activeProjectId: null })), 42)).toBeNull();
+  });
+
+  it('never leaks another project’s counters into the payload', () => {
+    const payload = activeReportPayload(buildReport(snap()), 1);
+    // Alpha: 3 evidence (2 VERIFIED, 1 DEMO_DATA); Beta's pending record must not appear
+    expect(payload.project.evidenceByState.PENDING_VERIFICATION).toBe(0);
+    expect(payload.project.counts.evidence).toBe(3);
   });
 });
