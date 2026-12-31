@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { initialSnapshot, validateSnapshot, loadOrMigrate, saveState, saveStateIfRevision } from '../db.js';
+import { initialSnapshot, validateSnapshot, loadOrMigrate, saveStateIfRevision } from '../db.js';
 import { createMutationQueue } from '../mutationQueue.js';
 import { writeBlockedReason } from '../workspaceGuards.js';
 
@@ -12,8 +12,8 @@ import { writeBlockedReason } from '../workspaceGuards.js';
  * - a failed load flips `loadFailed` and disables saving;
  * - serialised mutations: `mutate(updater)` runs through a queue and always
  *   receives the newest snapshot, so concurrent handlers cannot lose an update;
- * - every write still validates first and goes through `commitWithPersistence()`,
- *   which saves before updating React state.
+ * - every write validates first and uses revision-checked persistence before
+ *   updating React state.
  */
 export function useWorkspace() {
   const [snapshot, setSnapshot] = useState(initialSnapshot);
@@ -54,17 +54,6 @@ export function useWorkspace() {
     [],
   );
 
-  const persist = useCallback(async (next) => {
-    const check = validateSnapshot(next);
-    if (!check.ok) {
-      setError(`Snapshot rejected: ${check.reason}`);
-      return false;
-    }
-    const ok = await commitWithPersistence(next, { saveState, setSnapshot, setError });
-    if (ok) latestRef.current = next;
-    return ok;
-  }, []);
-
   /** Replace the whole snapshot (used by the import path). */
   const commit = useCallback((next, options = {}) => queueRef.current(async () => {
     const blocked = blockedReason();
@@ -98,7 +87,7 @@ export function useWorkspace() {
   }).catch((err) => {
     setError(`Save failed: ${err && err.message ? err.message : err}`);
     return false;
-  }), [blockedReason, persist]);
+  }), [blockedReason]);
 
   /**
    * Apply a change against the newest snapshot.
