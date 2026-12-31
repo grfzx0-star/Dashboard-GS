@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { saveState, loadOrMigrate, DB_NAME } from './db.js';
+import { saveState, loadOrMigrate, DB_NAME, CORRUPT_BACKUP_KEY, loadRaw } from './db.js';
 import { createMutationQueue } from './mutationQueue.js';
 import { writeBlockedReason } from './workspaceGuards.js';
 
@@ -77,5 +77,33 @@ describe('Phase 0 — integration with a real IndexedDB (fake-indexeddb)', () =>
     expect(wrote).toBe(false);
     expect(saveCalls).toBe(0);
     expect((await loadOrMigrate()).tasks).toHaveLength(0);
+  });
+});
+
+describe('Phase 1 — a legacy snapshot rejected by the new rules is preserved', () => {
+  it('backs the record up before resetting, so nothing is lost silently', async () => {
+    await resetDb();
+    const legacy = {
+      schemaVersion: 3,
+      projects: [{ id: 'p1', name: 'Alpha', createdAt: 1 }],
+      activeProjectId: 'p1',
+      evidence: [],
+      tasks: [], research: [], newsItems: [],
+      verificationLogs: [{
+        id: 'log-legacy', evidenceId: 'deleted-evidence',
+        from: 'PENDING_VERIFICATION', to: 'VERIFIED', timestamp: 1,
+      }],
+      settings: { language: 'en' },
+    };
+    await saveState(legacy);
+
+    const loaded = await loadOrMigrate();
+    // the workspace resets (fail-closed) ...
+    expect(loaded.verificationLogs).toEqual([]);
+    // ... but the rejected record is stored, with the reason
+    const backup = await loadRaw(CORRUPT_BACKUP_KEY);
+    expect(backup).toBeTruthy();
+    expect(backup.reason).toContain('unknown evidenceId');
+    expect(backup.snapshot.verificationLogs[0].id).toBe('log-legacy');
   });
 });

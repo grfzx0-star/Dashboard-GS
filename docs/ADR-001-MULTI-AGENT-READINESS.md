@@ -46,10 +46,10 @@ No feature in the current application requires an agent runtime.
 
 | ID | Finding | Status |
 | --- | --- | --- |
-| R-01 | `verificationLogs[].evidenceId` is not checked against the `evidence` collection | open |
-| R-02 | `from → to` on a log entry is not checked with `canTransition()` | open |
+| R-01 | `verificationLogs[].evidenceId` is not checked against the `evidence` collection | **closed** (PR #36) |
+| R-02 | `from → to` on a log entry is not checked with `canTransition()` | **closed** (PR #36) |
 | R-03 | The mutation queue is in-process: it does not cover two browser contexts | open (Phase 3) |
-| — | `activeProjectId: undefined` is accepted (`!== null && !== undefined`) | open |
+| — | `activeProjectId: undefined` was accepted | **closed** (PR #36) — `prepareImport` normalises a missing value to `null` |
 
 ## 5. Prerequisites, in order
 

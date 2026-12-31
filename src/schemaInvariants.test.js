@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validateSnapshot } from './db.js';
+import { validateSnapshot, prepareImport } from './db.js';
 
 function base(overrides = {}) {
   return {
@@ -101,6 +101,14 @@ describe('Phase 1 — referential integrity', () => {
     expect(validateSnapshot(base({ activeProjectId: null })).ok).toBe(true);
   });
 
+  it('rejects activeProjectId = undefined', () => {
+    const s = base();
+    delete s.activeProjectId;
+    const r = validateSnapshot(s);
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('INVALID_ACTIVE_PROJECT');
+  });
+
   it('accepts an empty workspace', () => {
     expect(validateSnapshot(base({ projects: [], activeProjectId: null })).ok).toBe(true);
   });
@@ -112,8 +120,32 @@ describe('Phase 1 — verification log structure', () => {
     reason: '', actor: 'ui', timestamp: 1700000000000,
   };
 
+  const goodEvidence = { id: 'e1', projectId: 'p1', title: 'A', state: 'PENDING_VERIFICATION', evidenceRef: '' };
+
   it('accepts a well-formed log entry', () => {
-    expect(validateSnapshot(base({ verificationLogs: [goodLog] })).ok).toBe(true);
+    expect(validateSnapshot(base({ evidence: [goodEvidence], verificationLogs: [goodLog] })).ok).toBe(true);
+  });
+
+  it('R-01 — rejects a log that points at an evidence record that does not exist', () => {
+    const r = validateSnapshot(base({ verificationLogs: [goodLog] })); // no evidence at all
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('INVALID_VERIFICATION_LOG');
+    expect(r.reason).toContain('unknown evidenceId');
+  });
+
+  it('R-02 — rejects a transition the state machine does not allow', () => {
+    // DEMO_DATA -> ASSUMPTION is not an allowed transition
+    const r = validateSnapshot(base({
+      evidence: [{ id: 'e1', projectId: 'p1', title: 'A', state: 'DEMO_DATA', evidenceRef: '' }],
+      verificationLogs: [{ ...goodLog, from: 'DEMO_DATA', to: 'ASSUMPTION' }],
+    }));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('INVALID_TRANSITION');
+  });
+
+  it('R-02 — accepts a transition the state machine allows', () => {
+    const r = validateSnapshot(base({ evidence: [goodEvidence], verificationLogs: [goodLog] }));
+    expect(r.ok).toBe(true);
   });
 
   it('rejects an invalid transition state', () => {
@@ -171,5 +203,26 @@ describe('Phase 1 — research date and url rules match news', () => {
     expect(validateSnapshot(base({
       research: [{ id: 'r1', projectId: 'p1', headline: 'H' }],
     })).ok).toBe(true);
+  });
+});
+
+describe('Phase 1 — import normalises a missing activeProjectId', () => {
+  const withProject = {
+    schemaVersion: 3,
+    projects: [{ id: 'p1', name: 'Alpha', createdAt: 1 }],
+    evidence: [], tasks: [], research: [], newsItems: [], verificationLogs: [],
+    settings: { language: 'en' },
+  };
+
+  it('accepts a file that omits activeProjectId and sets it to null', () => {
+    const r = prepareImport(JSON.stringify(withProject));
+    expect(r.ok).toBe(true);
+    expect(r.state.activeProjectId).toBeNull();
+  });
+
+  it('still rejects a file whose activeProjectId points nowhere', () => {
+    const r = prepareImport(JSON.stringify({ ...withProject, activeProjectId: 'ghost' }));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('INVALID_ACTIVE_PROJECT');
   });
 });

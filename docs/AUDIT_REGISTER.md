@@ -4,7 +4,10 @@ Register of audit findings raised against the Dashboard-GS PWA, their fix
 commits and the evidence that closes them.
 
 - Repository: `grfzx0-star/Dashboard-GS`
-- Branch / commit of record: `main` @ `47892fd` (merge of PR #16)
+- Branch / commit of record: `main` @ `47892fd` (merge of PR #16) — the baseline this
+  register describes. Work merged afterwards is recorded in `docs/CHANGELOG.md`;
+  open findings that post-date the cycle are listed in
+  `docs/ADR-001-MULTI-AGENT-READINESS.md` §4 (R-01…R-03).
 - Register date: 2026-12-31
 - Verification host: Windows, Git Bash, Node 22
 
