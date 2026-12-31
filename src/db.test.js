@@ -158,6 +158,29 @@ describe('initialSnapshot + validateSnapshot', () => {
     expect(validateSnapshot(null).ok).toBe(false);
     expect(validateSnapshot('x').ok).toBe(false);
   });
+
+  it('accepts structured research records (headline/date/source/url)', () => {
+    const s = initialSnapshot();
+    s.projects.push({ id: 'p1', name: 'Alpha' });
+    s.research.push({
+      id: 'r1',
+      projectId: 'p1',
+      kind: 'news',
+      headline: 'Google reports unauthorized access',
+      date: '2026-12-30',
+      source: 'reuters.com',
+      url: 'https://www.reuters.com/example',
+      title: '[2026-12-30] Google reports unauthorized access',
+    });
+    expect(validateSnapshot(s)).toEqual({ ok: true });
+  });
+
+  it('still accepts a legacy research record with only a title', () => {
+    const s = initialSnapshot();
+    s.projects.push({ id: 'p1', name: 'Alpha' });
+    s.research.push({ id: 'r1', projectId: 'p1', title: '[2026-12-30] Legacy item' });
+    expect(validateSnapshot(s)).toEqual({ ok: true });
+  });
 });
 
 describe('appendVerificationLog', () => {

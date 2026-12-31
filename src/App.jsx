@@ -40,6 +40,8 @@ export default function App() {
   const [tab, setTab] = useState('overview');
   const [draft, setDraft] = useState('');
   const [draftRef, setDraftRef] = useState('');
+  const [draftDate, setDraftDate] = useState('');
+  const [draftUrl, setDraftUrl] = useState('');
   const fileRef = useRef(null);
 
   const lang = snapshot.settings.language;
@@ -341,14 +343,72 @@ export default function App() {
             <h2>{t('research')}</h2>
             <div className="row">
               <label className="sr-only" htmlFor="new-research">{t('research')}</label>
-              <input id="new-research" value={draft} placeholder={t('research')} onChange={(e) => setDraft(e.target.value)} />
-              <button className="btn" type="button" onClick={() => addRecord('research', (title) => ({ id: newId(), projectId: activeProject.id, title }))}>
+              <input
+                id="new-research"
+                value={draft}
+                placeholder={t('research')}
+                onChange={(e) => setDraft(e.target.value)}
+              />
+              <label className="sr-only" htmlFor="new-research-date">date</label>
+              <input
+                id="new-research-date"
+                value={draftDate}
+                placeholder="YYYY-MM-DD"
+                onChange={(e) => setDraftDate(e.target.value)}
+              />
+              <label className="sr-only" htmlFor="new-research-url">url</label>
+              <input
+                id="new-research-url"
+                value={draftUrl}
+                placeholder="https://…"
+                onChange={(e) => setDraftUrl(e.target.value)}
+              />
+              <button
+                className="btn"
+                type="button"
+                onClick={() => {
+                  const headline = draft.trim();
+                  if (!headline) return;
+                  const date = draftDate.trim();
+                  const url = draftUrl.trim();
+                  let source = '';
+                  try {
+                    if (url) source = new URL(url).hostname.replace(/^www\./, '');
+                  } catch {
+                    source = '';
+                  }
+                  const legacy = [date ? `[${date}]` : '', headline, source ? `Source: ${source}` : '', url]
+                    .filter(Boolean)
+                    .join(' — ');
+                  addRecord('research', () => ({
+                    id: newId(),
+                    projectId: activeProject.id,
+                    kind: 'news',
+                    headline,
+                    date,
+                    source,
+                    url,
+                    title: legacy || headline,
+                  }));
+                  setDraftDate('');
+                  setDraftUrl('');
+                }}
+              >
                 {t('add')}
               </button>
             </div>
             <ul className="list" style={{ marginTop: 12 }}>
               {snapshot.research.map((item) => (
-                <li className="list-item" key={item.id}><span>{item.title}</span></li>
+                <li className="list-item" key={item.id}>
+                  <span>
+                    {item.headline || item.title}
+                    {item.headline ? (
+                      <small className="mono" style={{ display: 'block' }}>
+                        {[item.date, item.source, item.url].filter(Boolean).join(' · ')}
+                      </small>
+                    ) : null}
+                  </span>
+                </li>
               ))}
             </ul>
           </section>
