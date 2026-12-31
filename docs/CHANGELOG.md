@@ -15,6 +15,7 @@ requests on `main`, verified against the GitHub API (27 merged pull requests:
 - **Original baseline** — `c253ad1` (merge of #26), when this changelog
   was initially prepared.
 - **Current baseline** — `90fd333` (merge of #27).
+- **Status** — merged into `main` through PR #28.
 - **GitHub Releases** (`v1.0-rc` at `0e58a68`) are point-in-time snapshots,
   referenced here, not a substitute for history.
 - Work that is not merged is not listed. It is added only after its number,
