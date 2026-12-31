@@ -15,6 +15,8 @@ import {
   saveState,
   loadOrMigrate,
   appendVerificationLog,
+  loadRaw,
+  CORRUPT_BACKUP_KEY,
 } from './db.js';
 
 function dropDatabase() {
@@ -215,5 +217,16 @@ describe('IndexedDB persistence (fake-indexeddb)', () => {
     await saveState(broken);
     const loaded = await loadOrMigrate();
     expect(loaded).toEqual(initialSnapshot());
+  });
+
+  it('loadOrMigrate backs up the discarded snapshot (F-DATA-1)', async () => {
+    const broken = { schemaVersion: 1, projects: 'nope', marker: 'keep-me' };
+    await saveState(broken);
+    await loadOrMigrate();
+    const backup = await loadRaw(CORRUPT_BACKUP_KEY);
+    expect(backup).not.toBe(null);
+    expect(backup.snapshot).toEqual(broken);
+    expect(backup.reason).toContain('schemaVersion');
+    expect(typeof backup.backedUpAt).toBe('number');
   });
 });
