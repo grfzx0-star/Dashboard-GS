@@ -47,6 +47,7 @@ export default function App() {
   const [snapshot, setSnapshot] = useState(initialSnapshot);
   const [status, setStatus] = useState('hydrating');
   const [loadFailed, setLoadFailed] = useState(false);
+  const [updateAvailable, setUpdateAvailable] = useState(false);
   const [error, setError] = useState('');
   const [tab, setTab] = useState('overview');
   const [draft, setDraft] = useState('');
@@ -58,6 +59,12 @@ export default function App() {
   const lang = snapshot.settings.language;
   const t = useMemo(() => createT(lang), [lang]);
   const activeProject = snapshot.projects.find((p) => p.id === snapshot.activeProjectId) || null;
+
+  useEffect(() => {
+    const handler = () => setUpdateAvailable(true);
+    window.addEventListener('sw-update-available', handler);
+    return () => window.removeEventListener('sw-update-available', handler);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -121,7 +128,7 @@ export default function App() {
   }
 
   function transition(evidenceId, to) {
-    const result = applyTransition(snapshot, evidenceId, to);
+    const result = applyTransition(snapshot, evidenceId, to, '', 'ui');
     if (!result.ok) {
       setError(result.reason);
       return;
@@ -246,6 +253,22 @@ export default function App() {
       </nav>
 
       <main className="app-main">
+        {updateAvailable ? (
+          <p className="notice" role="status">
+            A new version is available.{' '}
+            <button
+              className="btn tiny"
+              type="button"
+              onClick={() => {
+                const waiting = window.__swWaiting;
+                if (waiting) waiting.postMessage({ type: 'SKIP_WAITING' });
+                window.location.reload();
+              }}
+            >
+              Reload
+            </button>
+          </p>
+        ) : null}
         {error ? <p className="error" role="alert">{error}</p> : null}
 
         {tab === 'overview' ? (

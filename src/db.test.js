@@ -312,6 +312,12 @@ describe('appendVerificationLog', () => {
     expect(entry.reason).toBe('checked');
     expect(typeof entry.id).toBe('string');
     expect(typeof entry.timestamp).toBe('number');
+    expect(entry.actor).toBe('local');
+  });
+
+  it('records an explicit actor when one is given (F-LOG-1)', () => {
+    const after = appendVerificationLog(initialSnapshot(), 'e1', 'PENDING_VERIFICATION', 'VERIFIED', 'checked', 'ui');
+    expect(after.verificationLogs[0].actor).toBe('ui');
   });
 });
 
@@ -360,6 +366,15 @@ describe('applyTransition (D-01 — single source of truth)', () => {
     expect(log.reason).toBe('checked');
     expect(typeof log.id).toBe('string');
     expect(typeof log.timestamp).toBe('number');
+    expect(log.actor).toBe('local');
+  });
+
+  it('propagates the actor through applyTransition', () => {
+    const s = snapshotWithEvidence({ id: 'e1', projectId: 'p1', title: 'A', state: 'PENDING_VERIFICATION', evidenceRef: 'EVD-1' });
+    const r = applyTransition(s, 'e1', 'VERIFIED', 'ui click', 'ui');
+    expect(r.ok).toBe(true);
+    expect(r.state.verificationLogs[0].actor).toBe('ui');
+    expect(r.state.verificationLogs[0].reason).toBe('ui click');
   });
 });
 

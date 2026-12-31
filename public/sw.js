@@ -1,9 +1,12 @@
-const CACHE = 'dashboard-gs-v1';
-const SHELL = ['/', '/index.html'];
+// Cache name and precache list are rewritten at build time by the sw-manifest
+// plugin in vite.config.js. The defaults below are only for local inspection.
+const CACHE_VERSION = 'dev';
+const CACHE = `dashboard-gs-${CACHE_VERSION}`;
+const PRECACHE_URLS = ['/', '/index.html'];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));
-  self.skipWaiting();
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE_URLS)));
+  // No skipWaiting(): the page asks for it via postMessage after telling the user.
 });
 
 self.addEventListener('activate', (event) => {
@@ -13,6 +16,10 @@ self.addEventListener('activate', (event) => {
     )
   );
   self.clients.claim();
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('fetch', (event) => {
