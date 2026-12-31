@@ -107,3 +107,27 @@ describe('Phase 1 — a legacy snapshot rejected by the new rules is preserved',
     expect(backup.snapshot.verificationLogs[0].id).toBe('log-legacy');
   });
 });
+
+describe('D8a — a workspace written between #40 and #41 survives the upgrade', () => {
+  it('loads without resetting when a stored log carries a legacy flag', async () => {
+    await resetDb();
+    const stored = {
+      schemaVersion: 3,
+      projects: [{ id: 'p1', name: 'Alpha', createdAt: 1 }],
+      activeProjectId: 'p1',
+      evidence: [{ id: 'e1', projectId: 'p1', title: 'A', state: 'VERIFIED', evidenceRef: 'r' }],
+      tasks: [{ id: 't1', projectId: 'p1', title: 'T', done: false }],
+      research: [], newsItems: [],
+      verificationLogs: [{ id: 'l1', evidenceId: 'e1', from: 'DEMO_DATA', to: 'VERIFIED', timestamp: 1, legacy: true }],
+      settings: { language: 'en' },
+    };
+    await saveState(stored);
+
+    const loaded = await loadOrMigrate();
+    // nothing was wiped: the projects, tasks and evidence are still there
+    expect(loaded.projects.map((p) => p.id)).toEqual(['p1']);
+    expect(loaded.tasks).toHaveLength(1);
+    expect(loaded.evidence).toHaveLength(1);
+    expect(loaded.verificationLogs).toHaveLength(1);
+  });
+});
