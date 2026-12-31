@@ -19,6 +19,7 @@ export const translations = {
     importPreview: 'Import preview',
     importReplaceWarning: 'Confirming will replace the current workspace with the counts below.',
     confirmImport: 'Confirm Import',
+    done: 'done', edit: 'Edit', delete: 'Delete',
     importApplied: 'Import applied.'
   },
   de: {
@@ -41,6 +42,7 @@ export const translations = {
     importPreview: 'Importvorschau',
     importReplaceWarning: 'Bestätigen ersetzt den aktuellen Arbeitsbereich durch die untenstehenden Zahlen.',
     confirmImport: 'Import bestätigen',
+    done: 'erledigt', edit: 'Bearbeiten', delete: 'Löschen',
     importApplied: 'Import übernommen.'
   },
   ar: {
@@ -63,6 +65,7 @@ export const translations = {
     importPreview: 'معاينة الاستيراد',
     importReplaceWarning: 'التأكيد سيستبدل مساحة العمل الحالية بالعدّادات أدناه.',
     confirmImport: 'تأكيد الاستيراد',
+    done: 'منجزة', edit: 'تعديل', delete: 'حذف',
     importApplied: 'تم تطبيق الاستيراد.'
   },
 };
