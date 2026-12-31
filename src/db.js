@@ -119,6 +119,37 @@ export async function saveState(state) {
   }
 }
 
+export const CORRUPT_BACKUP_KEY = 'corrupt_snapshot_latest';
+
+async function putRaw(key, value) {
+  const db = await openDB();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).put(value, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error('tx aborted'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function loadRaw(key) {
+  const db = await openDB();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readonly');
+      const req = tx.objectStore(STORE).get(key);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
 export async function loadOrMigrate() {
   try {
     const existing = await loadState();
@@ -126,6 +157,16 @@ export async function loadOrMigrate() {
     const check = validateSnapshot(existing);
     if (check.ok) return existing;
     console.warn('Existing snapshot invalid:', check.reason);
+    // F-DATA-1: preserve the discarded record before resetting.
+    try {
+      await putRaw(CORRUPT_BACKUP_KEY, {
+        snapshot: existing,
+        reason: check.reason,
+        backedUpAt: Date.now(),
+      });
+    } catch (backupErr) {
+      console.warn('Failed to back up invalid snapshot:', backupErr);
+    }
     return initialSnapshot();
   } catch (err) {
     console.warn('Failed to load state:', err);
