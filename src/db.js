@@ -514,7 +514,7 @@ export function prepareImportedState(state) {
   const evidence = (Array.isArray(state.evidence) ? state.evidence : []).map((e) => {
     if (!e || e.state !== 'VERIFIED') return e;           // DEMO_DATA stays DEMO_DATA
     logs.push({
-      id: `import-reset-${e.id}`,
+      id: `import-reset-${typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${e.id}-${now}-${logs.length}-${Math.random().toString(16).slice(2)}`}`,
       evidenceId: e.id,
       from: 'VERIFIED',
       to: 'PENDING_VERIFICATION',
