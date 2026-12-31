@@ -190,3 +190,23 @@ export function appendVerificationLog(state, evidenceId, from, to, reason = '') 
     ],
   };
 }
+
+/**
+ * Single source of truth for an evidence verification-state change (D-01).
+ * Validates the transition, updates the record, and appends the log entry.
+ * Pure: no I/O. Returns { ok: false, reason } or { ok: true, state }.
+ */
+export function applyTransition(state, evidenceId, to, reason = '') {
+  const record = state.evidence.find((e) => e.id === evidenceId);
+  const check = validateTransition(record, to);
+  if (!check.ok) return check;
+  const updated = {
+    ...state,
+    evidence: state.evidence.map((e) =>
+      e.id === evidenceId ? { ...e, state: to } : e),
+  };
+  return {
+    ok: true,
+    state: appendVerificationLog(updated, evidenceId, record.state, to, reason),
+  };
+}

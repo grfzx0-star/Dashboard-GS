@@ -15,6 +15,7 @@ import {
   saveState,
   loadOrMigrate,
   appendVerificationLog,
+  applyTransition,
   loadRaw,
   CORRUPT_BACKUP_KEY,
 } from './db.js';
@@ -172,6 +173,54 @@ describe('appendVerificationLog', () => {
     expect(entry.reason).toBe('checked');
     expect(typeof entry.id).toBe('string');
     expect(typeof entry.timestamp).toBe('number');
+  });
+});
+
+describe('applyTransition (D-01 — single source of truth)', () => {
+  function snapshotWithEvidence(evidence) {
+    const s = initialSnapshot();
+    s.projects.push({ id: 'p1', name: 'Alpha' });
+    s.activeProjectId = 'p1';
+    s.evidence.push(evidence);
+    return s;
+  }
+
+  it('rejects an unknown evidence id', () => {
+    const s = snapshotWithEvidence({ id: 'e1', projectId: 'p1', title: 'A', state: 'PENDING_VERIFICATION', evidenceRef: '' });
+    const r = applyTransition(s, 'nope', 'ASSUMPTION');
+    expect(r.ok).toBe(false);
+    expect(r.reason).toBe('record missing');
+  });
+
+  it('rejects VERIFIED without evidenceRef and leaves state + logs untouched', () => {
+    const s = snapshotWithEvidence({ id: 'e1', projectId: 'p1', title: 'A', state: 'PENDING_VERIFICATION', evidenceRef: '' });
+    const r = applyTransition(s, 'e1', 'VERIFIED');
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('evidenceRef');
+    expect(s.evidence[0].state).toBe('PENDING_VERIFICATION');
+    expect(s.verificationLogs).toHaveLength(0);
+  });
+
+  it('rejects ASSUMPTION -> VERIFIED', () => {
+    const s = snapshotWithEvidence({ id: 'e1', projectId: 'p1', title: 'A', state: 'ASSUMPTION', evidenceRef: 'EVD-1' });
+    const r = applyTransition(s, 'e1', 'VERIFIED');
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('ASSUMPTION -> VERIFIED');
+  });
+
+  it('accepts PENDING -> VERIFIED with a reference, updates state and appends exactly one log', () => {
+    const s = snapshotWithEvidence({ id: 'e1', projectId: 'p1', title: 'A', state: 'PENDING_VERIFICATION', evidenceRef: 'EVD-1' });
+    const r = applyTransition(s, 'e1', 'VERIFIED', 'checked');
+    expect(r.ok).toBe(true);
+    expect(r.state.evidence[0].state).toBe('VERIFIED');
+    expect(r.state.verificationLogs).toHaveLength(1);
+    const log = r.state.verificationLogs[0];
+    expect(log.evidenceId).toBe('e1');
+    expect(log.from).toBe('PENDING_VERIFICATION');
+    expect(log.to).toBe('VERIFIED');
+    expect(log.reason).toBe('checked');
+    expect(typeof log.id).toBe('string');
+    expect(typeof log.timestamp).toBe('number');
   });
 });
 
