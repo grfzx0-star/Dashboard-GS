@@ -88,11 +88,61 @@ export function validateSnapshot(obj) {
       }
     }
   }
+
+  // Phase 1 — unique, non-empty ids inside each collection.
+  for (const collection of ['projects', 'evidence', 'tasks', 'research', 'newsItems', 'verificationLogs']) {
+    const seen = new Set();
+    for (const record of obj[collection]) {
+      if (typeof record.id !== 'string' || !record.id.trim()) {
+        return { ok: false, reason: `MISSING_ID: ${collection} record has no id` };
+      }
+      if (seen.has(record.id)) {
+        return { ok: false, reason: `DUPLICATE_ID: ${collection} has a duplicate id "${record.id}"` };
+      }
+      seen.add(record.id);
+    }
+  }
+
+  // Phase 1 — referential integrity: every projectId must exist.
+  const projectIds = new Set(obj.projects.map((p) => p.id));
+  for (const f of ['evidence', 'tasks', 'research', 'newsItems']) {
+    for (const r of obj[f]) {
+      if (!projectIds.has(r.projectId)) {
+        return { ok: false, reason: `INVALID_PROJECT_REFERENCE: ${f} record "${r.id || '?'}" refers to unknown projectId "${r.projectId}"` };
+      }
+    }
+  }
+  if (obj.activeProjectId !== null && obj.activeProjectId !== undefined && !projectIds.has(obj.activeProjectId)) {
+    return { ok: false, reason: `INVALID_ACTIVE_PROJECT: activeProjectId "${obj.activeProjectId}" does not exist` };
+  }
+
+  // Phase 1 — the verification state rules apply to evidence too, not just
+  // to the import path: a VERIFIED record needs something to verify against.
   for (const e of obj.evidence) {
     if (!VERIFICATION_STATES.includes(e.state)) {
       return { ok: false, reason: `invalid verification state ${e.state}` };
     }
+    if (e.state === 'VERIFIED' && !(e.evidenceRef || '').trim()) {
+      return { ok: false, reason: `VERIFIED_WITHOUT_EVIDENCE: evidence "${e.id}" is VERIFIED but has no evidenceRef` };
+    }
   }
+
+  // Phase 1 — verification log records must be structurally complete.
+  for (const log of obj.verificationLogs) {
+    if (!log || typeof log !== 'object' || Array.isArray(log)) {
+      return { ok: false, reason: 'INVALID_VERIFICATION_LOG: record is not an object' };
+    }
+    if (!VERIFICATION_STATES.includes(log.from) || !VERIFICATION_STATES.includes(log.to)) {
+      return { ok: false, reason: `INVALID_VERIFICATION_LOG: "${log.id || '?'}" has an invalid transition ${log.from} -> ${log.to}` };
+    }
+    if (typeof log.evidenceId !== 'string' || !log.evidenceId.trim()) {
+      return { ok: false, reason: `INVALID_VERIFICATION_LOG: "${log.id || '?'}" has no evidenceId` };
+    }
+    if (typeof log.timestamp !== 'number' || !Number.isFinite(log.timestamp)) {
+      return { ok: false, reason: `INVALID_VERIFICATION_LOG: "${log.id || '?'}" has no numeric timestamp` };
+    }
+  }
+
   for (const n of obj.newsItems) {
     if (typeof n.title !== 'string' || !n.title.trim()) {
       return { ok: false, reason: 'news item missing title' };
@@ -118,9 +168,27 @@ export function validateSnapshot(obj) {
       return { ok: false, reason: 'news publishedAt must be a valid YYYY-MM or YYYY-MM-DD date' };
     }
   }
+
+  // Phase 1 — research follows the same date and url rules as news.
+  for (const r of obj.research) {
+    if (r.date && !isValidPublishedAt(String(r.date))) {
+      return { ok: false, reason: `research "${r.id}" date must be a valid YYYY-MM or YYYY-MM-DD date` };
+    }
+    if (r.url) {
+      if (typeof r.url !== 'string') return { ok: false, reason: 'research url must be a string' };
+      try {
+        const parsed = new URL(r.url);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          return { ok: false, reason: `research url scheme not allowed: ${parsed.protocol}` };
+        }
+      } catch {
+        return { ok: false, reason: 'research url is not a valid URL' };
+      }
+    }
+  }
+
   return { ok: true };
 }
-
 function openDB() {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
