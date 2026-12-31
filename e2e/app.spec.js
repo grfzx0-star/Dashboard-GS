@@ -49,3 +49,42 @@ test.describe('Dashboard-GS E2E', () => {
     await expect(a.getByText('from tab B')).toBeVisible();
   });
 });
+
+test('R-03: an import preview is refused when another tab saved in the meantime', async ({ context }) => {
+  const exportState = {
+    schemaVersion: 3,
+    projects: [{ id: 'p1', name: 'Imported', createdAt: 1 }],
+    activeProjectId: 'p1',
+    evidence: [], tasks: [], research: [], newsItems: [], verificationLogs: [],
+    settings: { language: 'en' },
+  };
+
+  const a = await context.newPage();
+  await a.goto('/');
+  await a.getByRole('tab', { name: /Projects/i }).click();
+  await a.getByLabel('Project Name').fill('Local');
+  await a.getByRole('button', { name: 'Add' }).click();
+
+  // tab A opens the import preview (staged, nothing written yet)
+  await a.locator('input[type=file]').setInputFiles({
+    name: 'export.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(exportState)),
+  });
+  await expect(a.getByRole('heading', { name: /Import preview/i })).toBeVisible();
+
+  // tab B writes while the preview is open
+  const b = await context.newPage();
+  await b.goto('/');
+  await b.getByRole('tab', { name: /Tasks/i }).click();
+  await b.getByLabel('Tasks', { exact: true }).fill('from tab B');
+  await b.getByRole('button', { name: 'Add' }).click();
+
+  // tab A confirms -> refused, tab B's write survives
+  await a.getByRole('button', { name: /Confirm Import/i }).click();
+  await expect(a.getByRole('alert')).toContainText(/Another tab changed the workspace/i);
+
+  await a.reload();
+  await a.getByRole('tab', { name: /Tasks/i }).click();
+  await expect(a.getByText('from tab B')).toBeVisible();
+});
