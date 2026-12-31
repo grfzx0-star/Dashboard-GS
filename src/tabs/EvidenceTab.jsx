@@ -6,11 +6,15 @@ import {
   filterByProject,
 } from '../db.js';
 import { StateBadge } from '../ui/badges.jsx';
+import { deleteEvidence, evidenceDeleteBlockers, updateEvidence } from '../evidence.js';
 import { newId } from '../utils.js';
 
 export function EvidenceTab({ snapshot, t, mutate, setError, activeProject }) {
   const [draft, setDraft] = useState('');
   const [draftRef, setDraftRef] = useState('');
+  const [editing, setEditing] = useState(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editRef, setEditRef] = useState('');
 
   function addEvidence() {
     if (!activeProject) {
@@ -39,6 +43,26 @@ export function EvidenceTab({ snapshot, t, mutate, setError, activeProject }) {
       }
       return result.state;
     });
+  }
+
+  function startEdit(item) {
+    setEditing(item.id);
+    setEditTitle(item.title);
+    setEditRef(item.evidenceRef || '');
+  }
+
+  function saveEdit(id) {
+    mutate((s) => updateEvidence(s, id, { title: editTitle, evidenceRef: editRef }));
+    setEditing(null);
+  }
+
+  function removeEvidence(item) {
+    const blockers = evidenceDeleteBlockers(snapshot, item.id);
+    if (blockers.length > 0) {
+      setError(blockers[0]);
+      return;
+    }
+    mutate((s) => deleteEvidence(s, item.id));
   }
 
   return (
@@ -70,10 +94,27 @@ export function EvidenceTab({ snapshot, t, mutate, setError, activeProject }) {
         {filterByProject(snapshot.evidence, snapshot.activeProjectId).map((e) => (
           <li className="list-item" key={e.id}>
             <span>
-              {e.title}
-              <small className="mono" style={{ display: 'block' }}>
-                {e.evidenceRef || '—'}
-              </small>
+              {editing === e.id ? (
+                <>
+                  <input
+                    value={editTitle}
+                    aria-label={t('evidence')}
+                    onChange={(ev) => setEditTitle(ev.target.value)}
+                  />
+                  <input
+                    value={editRef}
+                    aria-label={t('evidenceRef')}
+                    onChange={(ev) => setEditRef(ev.target.value)}
+                  />
+                </>
+              ) : (
+                <>
+                  {e.title}
+                  <small className="mono" style={{ display: 'block' }}>
+                    {e.evidenceRef || '—'}
+                  </small>
+                </>
+              )}
             </span>
             <span className="row">
               <StateBadge state={e.state} label={t(e.state)} />
@@ -93,6 +134,29 @@ export function EvidenceTab({ snapshot, t, mutate, setError, activeProject }) {
                   </button>
                 );
               })}
+              {editing === e.id ? (
+                <>
+                  <button className="btn tiny" type="button" onClick={() => saveEdit(e.id)}>
+                    {t('save')}
+                  </button>
+                  <button className="btn tiny secondary" type="button" onClick={() => setEditing(null)}>
+                    {t('cancel')}
+                  </button>
+                </>
+              ) : (
+                <button className="btn tiny secondary" type="button" onClick={() => startEdit(e)}>
+                  {t('edit')}
+                </button>
+              )}
+              <button
+                className="btn tiny secondary"
+                type="button"
+                disabled={evidenceDeleteBlockers(snapshot, e.id).length > 0}
+                title={evidenceDeleteBlockers(snapshot, e.id)[0] || undefined}
+                onClick={() => removeEvidence(e)}
+              >
+                {t('delete')}
+              </button>
             </span>
           </li>
         ))}
