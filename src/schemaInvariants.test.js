@@ -246,7 +246,8 @@ describe('D8a — DEMO_DATA is a terminal state', () => {
   it('marks only the pre-D8a DEMO_DATA -> PENDING_VERIFICATION transition', () => {
     expect(isPreD8aDemoLog({ from: 'DEMO_DATA', to: 'PENDING_VERIFICATION', timestamp: 1 })).toBe(true);
     expect(isPreD8aDemoLog({ from: 'DEMO_DATA', to: 'VERIFIED', timestamp: 1 })).toBe(false);
-    expect(isPreD8aDemoLog({ from: 'DEMO_DATA', to: 'PENDING_VERIFICATION', timestamp: Date.parse('2026-12-31T00:00:00Z') })).toBe(false);
+    // no date cutoff: an already stored log is kept whatever its date
+    expect(isPreD8aDemoLog({ from: 'DEMO_DATA', to: 'PENDING_VERIFICATION', timestamp: Date.parse('2026-12-31T00:00:00Z') })).toBe(true);
     expect(isPreD8aDemoLog({ from: 'DEMO_DATA', to: 'PENDING_VERIFICATION', timestamp: 'x' })).toBe(false);
   });
 
@@ -280,10 +281,16 @@ describe('D8a — prepareImport keeps pre-D8a exports importable', () => {
     settings: { language: 'en' },
   };
 
-  it('accepts an old export and marks the legacy log', () => {
+  it('rejects an export that contains the pre-D8a transition', () => {
     const r = prepareImport(JSON.stringify(legacyExport));
-    expect(r.ok).toBe(true);
-    expect(r.state.verificationLogs[0].legacy).toBe(true);
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('INVALID_TRANSITION');
+  });
+
+  it('strips an incoming legacy flag so it cannot buy an exemption', () => {
+    const withFlag = { ...legacyExport, verificationLogs: [{ ...legacyExport.verificationLogs[0], legacy: true }] };
+    const r = prepareImport(JSON.stringify(withFlag));
+    expect(r.ok).toBe(false);
   });
 
   it('still rejects an illegal transition in a new export', () => {
@@ -291,5 +298,34 @@ describe('D8a — prepareImport keeps pre-D8a exports importable', () => {
     const r = prepareImport(JSON.stringify(bad));
     expect(r.ok).toBe(false);
     expect(r.reason).toContain('INVALID_TRANSITION');
+  });
+});
+
+describe('D8a — a log cannot claim the legacy exemption for itself', () => {
+  const ev = { id: 'e1', projectId: 'p1', title: 'A', state: 'PENDING_VERIFICATION', evidenceRef: '' };
+
+  it('accepts a stored DEMO_DATA -> PENDING_VERIFICATION log, whatever its date', () => {
+    const r = validateSnapshot(base({
+      evidence: [ev],
+      verificationLogs: [{ id: 'l1', evidenceId: 'e1', from: 'DEMO_DATA', to: 'PENDING_VERIFICATION', timestamp: Date.now(), legacy: true }],
+    }));
+    expect(r.ok).toBe(true);
+  });
+
+  it('rejects a forged legacy log with an illegal target', () => {
+    const r = validateSnapshot(base({
+      evidence: [{ ...ev, state: 'VERIFIED', evidenceRef: 'r' }],
+      verificationLogs: [{ id: 'l1', evidenceId: 'e1', from: 'DEMO_DATA', to: 'VERIFIED', timestamp: 1, legacy: true }],
+    }));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('INVALID_LEGACY_LOG');
+  });
+
+  it('accepts a genuine pre-D8a log', () => {
+    const r = validateSnapshot(base({
+      evidence: [ev],
+      verificationLogs: [{ id: 'l1', evidenceId: 'e1', from: 'DEMO_DATA', to: 'PENDING_VERIFICATION', timestamp: 1, legacy: true }],
+    }));
+    expect(r.ok).toBe(true);
   });
 });

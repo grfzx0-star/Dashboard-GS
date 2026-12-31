@@ -47,6 +47,7 @@ export function filterByProject(items, projectId) {
 export function initialSnapshot() {
   return {
     schemaVersion: SCHEMA_VERSION,
+    revision: 0,
     projects: [],
     activeProjectId: null,
     evidence: [],
@@ -137,8 +138,12 @@ export function validateSnapshot(obj) {
       return { ok: false, reason: `INVALID_VERIFICATION_LOG: "${log.id || '?'}" has an invalid transition ${log.from} -> ${log.to}` };
     }
     // R-02: a known pair of states is not enough — the transition must be allowed.
-    // Logs written before D8a are exempt (their history is kept, not re-judged).
-    if (!log.legacy && !canTransition(log.from, log.to)) {
+    // A log may only claim the pre-D8a exemption if it really is that record.
+    if (log.legacy) {
+      if (!isPreD8aDemoLog(log)) {
+        return { ok: false, reason: `INVALID_LEGACY_LOG: "${log.id || '?'}" claims the D8a exemption but is not a DEMO_DATA -> PENDING_VERIFICATION log` };
+      }
+    } else if (!canTransition(log.from, log.to)) {
       return { ok: false, reason: `INVALID_TRANSITION: "${log.id || '?'}" cannot go from ${log.from} to ${log.to}` };
     }
     if (typeof log.evidenceId !== 'string' || !log.evidenceId.trim()) {
@@ -226,6 +231,40 @@ export async function loadState() {
   }
 }
 
+/**
+ * R-03: compare-and-set inside ONE readwrite transaction.
+ * Reads the stored revision, writes only when it still matches what the caller
+ * based its change on, and bumps the revision in the same transaction.
+ */
+export async function saveStateIfRevision(next, expectedRevision) {
+  const db = await openDB();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      const store = tx.objectStore(STORE);
+      const req = store.get(KEY);
+      let written = false;
+      let currentRevision = 0;
+
+      req.onsuccess = () => {
+        const current = req.result || null;
+        currentRevision = current && typeof current.revision === 'number' ? current.revision : 0;
+        if (currentRevision !== expectedRevision) return; // conflict: write nothing
+        store.put({ ...next, revision: expectedRevision + 1 }, KEY);
+        written = true;
+      };
+
+      tx.oncomplete = () => resolve(
+        written ? { ok: true, revision: expectedRevision + 1 } : { ok: false, currentRevision }
+      );
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error('tx aborted'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
 export async function saveState(state) {
   const db = await openDB();
   try {
@@ -295,14 +334,16 @@ export function migrateSnapshot(obj) {
  */
 export const D8A_DATE = '2026-12-18T00:00:00Z';
 
-/** True only for the one transition that was legal before D8a. */
-export function isPreD8aDemoLog(log, cutoff = Date.parse(D8A_DATE)) {
+/**
+ * The one transition that was legal before D8a. A log already stored locally is
+ * kept whatever its date, so no existing workspace is reset on upgrade.
+ */
+export function isPreD8aDemoLog(log) {
   return !!log
     && log.from === 'DEMO_DATA'
     && log.to === 'PENDING_VERIFICATION'
     && typeof log.timestamp === 'number'
-    && Number.isFinite(log.timestamp)
-    && log.timestamp < cutoff;
+    && Number.isFinite(log.timestamp);
 }
 
 export function markLegacyLogs(obj) {
@@ -439,10 +480,14 @@ export function prepareImport(text) {
   }
   const migrated = migrateLegacyNews(migrateSnapshot(parsed));
   if (migrated && migrated.activeProjectId === undefined) migrated.activeProjectId = null;
-  const legacyMarked = markLegacyLogs(migrated);
-  const check = validateSnapshot(legacyMarked);
+  // An imported file may not claim the local exemption: strip the flag and
+  // let the current transition rules judge every log.
+  const stripped = migrated && Array.isArray(migrated.verificationLogs)
+    ? { ...migrated, verificationLogs: migrated.verificationLogs.map((l) => { if (l && l.legacy) { const { legacy, ...rest } = l; return rest; } return l; }) }
+    : migrated;
+  const check = validateSnapshot(stripped);
   if (!check.ok) return { ok: false, reason: `Invalid snapshot: ${check.reason}` };
-  return { ok: true, state: legacyMarked };
+  return { ok: true, state: stripped };
 }
 
 export async function loadOrMigrate() {
