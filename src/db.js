@@ -293,11 +293,23 @@ export function migrateSnapshot(obj) {
  * decision may still carry a transition out of DEMO_DATA; they are marked
  * `legacy` so the history is preserved and not re-judged by the new rule.
  */
+export const D8A_DATE = '2026-12-18T00:00:00Z';
+
+/** True only for the one transition that was legal before D8a. */
+export function isPreD8aDemoLog(log, cutoff = Date.parse(D8A_DATE)) {
+  return !!log
+    && log.from === 'DEMO_DATA'
+    && log.to === 'PENDING_VERIFICATION'
+    && typeof log.timestamp === 'number'
+    && Number.isFinite(log.timestamp)
+    && log.timestamp < cutoff;
+}
+
 export function markLegacyLogs(obj) {
   if (!obj || !Array.isArray(obj.verificationLogs)) return obj;
   let changed = false;
   const verificationLogs = obj.verificationLogs.map((log) => {
-    if (log && log.from === 'DEMO_DATA' && !log.legacy) {
+    if (isPreD8aDemoLog(log) && !log.legacy) {
       changed = true;
       return { ...log, legacy: true };
     }
@@ -427,9 +439,10 @@ export function prepareImport(text) {
   }
   const migrated = migrateLegacyNews(migrateSnapshot(parsed));
   if (migrated && migrated.activeProjectId === undefined) migrated.activeProjectId = null;
-  const check = validateSnapshot(migrated);
+  const legacyMarked = markLegacyLogs(migrated);
+  const check = validateSnapshot(legacyMarked);
   if (!check.ok) return { ok: false, reason: `Invalid snapshot: ${check.reason}` };
-  return { ok: true, state: migrated };
+  return { ok: true, state: legacyMarked };
 }
 
 export async function loadOrMigrate() {

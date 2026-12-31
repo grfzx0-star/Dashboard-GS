@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validateSnapshot, prepareImport, canTransition, markLegacyLogs } from './db.js';
+import { validateSnapshot, prepareImport, canTransition, markLegacyLogs, isPreD8aDemoLog } from './db.js';
 
 function base(overrides = {}) {
   return {
@@ -243,6 +243,13 @@ describe('D8a — DEMO_DATA is a terminal state', () => {
     expect(r.reason).toContain('INVALID_TRANSITION');
   });
 
+  it('marks only the pre-D8a DEMO_DATA -> PENDING_VERIFICATION transition', () => {
+    expect(isPreD8aDemoLog({ from: 'DEMO_DATA', to: 'PENDING_VERIFICATION', timestamp: 1 })).toBe(true);
+    expect(isPreD8aDemoLog({ from: 'DEMO_DATA', to: 'VERIFIED', timestamp: 1 })).toBe(false);
+    expect(isPreD8aDemoLog({ from: 'DEMO_DATA', to: 'PENDING_VERIFICATION', timestamp: Date.parse('2026-12-31T00:00:00Z') })).toBe(false);
+    expect(isPreD8aDemoLog({ from: 'DEMO_DATA', to: 'PENDING_VERIFICATION', timestamp: 'x' })).toBe(false);
+  });
+
   it('keeps a legacy log valid once it is marked', () => {
     const legacy = markLegacyLogs({
       verificationLogs: [{ id: 'l1', evidenceId: 'e1', from: 'DEMO_DATA', to: 'PENDING_VERIFICATION', timestamp: 1 }],
@@ -259,5 +266,30 @@ describe('D8a — DEMO_DATA is a terminal state', () => {
   it('markLegacyLogs leaves other logs untouched', () => {
     const s = { verificationLogs: [{ id: 'l2', evidenceId: 'e1', from: 'PENDING_VERIFICATION', to: 'VERIFIED', timestamp: 1 }] };
     expect(markLegacyLogs(s)).toBe(s);
+  });
+});
+
+describe('D8a — prepareImport keeps pre-D8a exports importable', () => {
+  const legacyExport = {
+    schemaVersion: 3,
+    projects: [{ id: 'p1', name: 'Alpha', createdAt: 1 }],
+    activeProjectId: 'p1',
+    evidence: [{ id: 'e1', projectId: 'p1', title: 'A', state: 'PENDING_VERIFICATION', evidenceRef: '' }],
+    tasks: [], research: [], newsItems: [],
+    verificationLogs: [{ id: 'l1', evidenceId: 'e1', from: 'DEMO_DATA', to: 'PENDING_VERIFICATION', timestamp: 1 }],
+    settings: { language: 'en' },
+  };
+
+  it('accepts an old export and marks the legacy log', () => {
+    const r = prepareImport(JSON.stringify(legacyExport));
+    expect(r.ok).toBe(true);
+    expect(r.state.verificationLogs[0].legacy).toBe(true);
+  });
+
+  it('still rejects an illegal transition in a new export', () => {
+    const bad = { ...legacyExport, verificationLogs: [{ ...legacyExport.verificationLogs[0], timestamp: Date.now() }] };
+    const r = prepareImport(JSON.stringify(bad));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('INVALID_TRANSITION');
   });
 });
