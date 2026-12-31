@@ -66,3 +66,27 @@ No framework supplies these; they are application code in every case.
 - External services without idempotency support cannot be made exactly-once.
 - Local model quality on multi-file work is the practical ceiling, not the
   framework.
+
+## Corrections carried over from the review round
+
+- **Muse Glimmer 30B (Apache-2.0)** — reported by an external review as an
+  open-weight model tuned for local tool-calling loops. **Not verified here**:
+  its tool-calling reliability in a Dashboard-GS scenario has never been
+  measured. Treat the claim as a lead, not as evidence.
+- **Star counts drift** — the first draft quoted 127k for LangGraph; the GitHub
+  API today returns ~47k. Star numbers are not an argument in this decision.
+- **AutoGen licensing is inconsistent** — the original repository reports
+  CC-BY-4.0 while forks and the PyPI package describe MIT/Apache-2.0. That
+  inconsistency is itself a reason not to depend on it for governance.
+- **Checkpointing is not exactly-once.** LangGraph's own documentation states
+  that a resumed run re-executes the interrupted node, side effects included.
+  Only an idempotency key checked before the effect protects against a repeat —
+  the same lesson R-03 taught `mutate()`.
+
+## Where execution must live
+
+An agent may **propose**; only the PWA may **write**, and only through
+
+`safeStateIfRevision` / `validateSnapshot` (i.e. `commit(state, { expectedRevision })`).
+
+A tool layer that writes state directly would bypass the CAS and reopen R-03.
