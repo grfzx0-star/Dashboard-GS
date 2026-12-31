@@ -112,8 +112,8 @@ export function validateSnapshot(obj) {
       }
     }
   }
-  if (obj.activeProjectId !== null && obj.activeProjectId !== undefined && !projectIds.has(obj.activeProjectId)) {
-    return { ok: false, reason: `INVALID_ACTIVE_PROJECT: activeProjectId "${obj.activeProjectId}" does not exist` };
+  if (obj.activeProjectId !== null && !projectIds.has(obj.activeProjectId)) {
+    return { ok: false, reason: `INVALID_ACTIVE_PROJECT: activeProjectId "${obj.activeProjectId}" must be null or an existing project` };
   }
 
   // Phase 1 — the verification state rules apply to evidence too, not just
@@ -128,6 +128,7 @@ export function validateSnapshot(obj) {
   }
 
   // Phase 1 — verification log records must be structurally complete.
+  const evidenceIds = new Set(obj.evidence.map((e) => e.id));
   for (const log of obj.verificationLogs) {
     if (!log || typeof log !== 'object' || Array.isArray(log)) {
       return { ok: false, reason: 'INVALID_VERIFICATION_LOG: record is not an object' };
@@ -135,8 +136,16 @@ export function validateSnapshot(obj) {
     if (!VERIFICATION_STATES.includes(log.from) || !VERIFICATION_STATES.includes(log.to)) {
       return { ok: false, reason: `INVALID_VERIFICATION_LOG: "${log.id || '?'}" has an invalid transition ${log.from} -> ${log.to}` };
     }
+    // R-02: a known pair of states is not enough — the transition must be allowed.
+    if (!canTransition(log.from, log.to)) {
+      return { ok: false, reason: `INVALID_TRANSITION: "${log.id || '?'}" cannot go from ${log.from} to ${log.to}` };
+    }
     if (typeof log.evidenceId !== 'string' || !log.evidenceId.trim()) {
       return { ok: false, reason: `INVALID_VERIFICATION_LOG: "${log.id || '?'}" has no evidenceId` };
+    }
+    // R-01: the log must point at an evidence record that actually exists.
+    if (!evidenceIds.has(log.evidenceId)) {
+      return { ok: false, reason: `INVALID_VERIFICATION_LOG: "${log.id || '?'}" refers to unknown evidenceId "${log.evidenceId}"` };
     }
     if (typeof log.timestamp !== 'number' || !Number.isFinite(log.timestamp)) {
       return { ok: false, reason: `INVALID_VERIFICATION_LOG: "${log.id || '?'}" has no numeric timestamp` };
@@ -398,6 +407,7 @@ export function prepareImport(text) {
     return { ok: false, reason: 'Invalid JSON: import rejected.' };
   }
   const migrated = migrateLegacyNews(migrateSnapshot(parsed));
+  if (migrated && migrated.activeProjectId === undefined) migrated.activeProjectId = null;
   const check = validateSnapshot(migrated);
   if (!check.ok) return { ok: false, reason: `Invalid snapshot: ${check.reason}` };
   return { ok: true, state: migrated };
