@@ -72,10 +72,8 @@ The archive holds 21 markdown files, including six revisions of the PR #12 body
 (`pr12`, `pr12b`, `pr12body`, `pr12body2`, `pr12-patched-body`,
 `pr12-body-final`).
 
-That history is recorded in `docs/CHANGELOG.md`, which is added by this branch
-(`docs/archive-reconciliation`) and **is not merged into `main` yet**. Until it
-is merged, `docs/CHANGELOG.md` is a local draft and must not be cited as
-repository documentation.
+That history is recorded in `docs/CHANGELOG.md`, merged into `main` with PR #28
+(`771adab`).
 
 ## 5. Verified facts — reconciliation with `main`
 
@@ -84,8 +82,9 @@ repository documentation.
 | AUD-12, C-1…C-4, I5, F-SEC-2, F-ARCH-1, D-1…D-3, G-5, G-6 | closed — `docs/AUDIT_REGISTER.md` |
 | G-1 … G-4 | `UNDEFINED IN REPO` — external research |
 | `v1.0-rc` | tagged at `0e58a68`, the merge commit of #23; #24 and #26 landed after it |
-| Merged pull requests | **25** (#1 … #26 without #25) |
+| Merged pull requests | 25 at collection time (#1 … #26 without #25); 27 after #28 and #27 merged |
 | `main` at collection time | `c253ad1` |
+| `main` after the merge | `90fd333` (merge of #27) |
 
 ## 6. Recommendations (not carried out)
 
@@ -109,6 +108,8 @@ repository documentation.
 | Unmerged work | Any pull request merged after `c253ad1` is added here and to `docs/CHANGELOG.md` only after its number, state and merge commit are verified on GitHub |
 
 ## 8. Verified facts — merged pull requests (merge commit, mergedAt)
+
+27 merged pull requests (#1 … #28 without #25).
 
 | PR | merge commit | mergedAt |
 | --- | --- | --- |
@@ -137,6 +138,8 @@ repository documentation.
 | #23 | 0e58a688c499fe77f8c7f1c0a91062c3dd75bdcc | 2026-12-31T15:52:23Z |
 | #24 | 232f2d3e075e9e8b534909ee638ed6f8b13a04b1 | 2026-12-31T16:09:25Z |
 | #26 | c253ad1218c0bec0f2bddcb70613d892d395a89f | 2026-12-31T16:30:53Z |
+| #27 | 90fd3333469cb86dc2870255cc7ecac1389d77f7 | 2026-12-31T17:17:06Z |
+| #28 | 771adab9fbffefad5428c4947a017013bece9c53 | 2026-12-31T17:13:32Z |
 
 #25 was closed without merge (`merged = false`) and is not part of this table.
 

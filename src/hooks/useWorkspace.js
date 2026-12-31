@@ -41,10 +41,10 @@ export function useWorkspace() {
       .catch((err) => {
         if (!alive) return;
         loadFailedRef.current = true;
-        statusRef.current = 'ready';
+        statusRef.current = 'error';
         setLoadFailed(true);
         setError(`Load failed: ${err && err.message ? err.message : err}`);
-        setStatus('ready');
+        setStatus('error');
       });
     return () => { alive = false; };
   }, []);

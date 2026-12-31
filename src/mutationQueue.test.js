@@ -32,6 +32,11 @@ describe('Phase 0 — hydration lock', () => {
       .toMatch(/unreadable/i);
   });
 
+  it('refuses writes after a failed load (status: error)', () => {
+    expect(writeBlockedReason({ status: 'error', loadFailed: true })).toMatch(/Loading the workspace failed/i);
+    expect(writeBlockedReason({ status: 'error', loadFailed: false })).toMatch(/Loading the workspace failed/i);
+  });
+
   it('allows writes once the workspace is ready', () => {
     expect(writeBlockedReason({ status: 'ready', loadFailed: false })).toBeNull();
   });
