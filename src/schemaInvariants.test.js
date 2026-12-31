@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validateSnapshot, prepareImport, canTransition, markLegacyLogs, isPreD8aDemoLog } from './db.js';
+import { validateSnapshot, prepareImport, canTransition, markLegacyLogs, isLegacyDemoLog } from './db.js';
 
 function base(overrides = {}) {
   return {
@@ -244,12 +244,12 @@ describe('D8a — DEMO_DATA is a terminal state', () => {
   });
 
   it('recognises any DEMO_DATA log stored locally before D8a', () => {
-    expect(isPreD8aDemoLog({ from: 'DEMO_DATA', to: 'PENDING_VERIFICATION', timestamp: 1 })).toBe(true);
+    expect(isLegacyDemoLog({ from: 'DEMO_DATA', to: 'PENDING_VERIFICATION', timestamp: 1 })).toBe(true);
     // a workspace written between #40 and #41 may carry this shape and must not reset
-    expect(isPreD8aDemoLog({ from: 'DEMO_DATA', to: 'VERIFIED', timestamp: 1 })).toBe(true);
+    expect(isLegacyDemoLog({ from: 'DEMO_DATA', to: 'VERIFIED', timestamp: 1 })).toBe(true);
     // no date cutoff: an already stored log is kept whatever its date
-    expect(isPreD8aDemoLog({ from: 'DEMO_DATA', to: 'PENDING_VERIFICATION', timestamp: Date.parse('2026-12-31T00:00:00Z') })).toBe(true);
-    expect(isPreD8aDemoLog({ from: 'DEMO_DATA', to: 'PENDING_VERIFICATION', timestamp: 'x' })).toBe(false);
+    expect(isLegacyDemoLog({ from: 'DEMO_DATA', to: 'PENDING_VERIFICATION', timestamp: Date.parse('2026-12-31T00:00:00Z') })).toBe(true);
+    expect(isLegacyDemoLog({ from: 'DEMO_DATA', to: 'PENDING_VERIFICATION', timestamp: 'x' })).toBe(false);
   });
 
   it('keeps a legacy log valid once it is marked', () => {
