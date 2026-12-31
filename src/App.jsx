@@ -70,6 +70,8 @@ export default function App() {
 
   function importJson(event) {
     const file = event.target.files && event.target.files[0];
+    setStaged(null); // a new attempt always drops a previous preview
+    setImportMessage('');
     if (!file) return;
     event.target.value = '';
 
@@ -93,7 +95,7 @@ export default function App() {
     const ok = await applyStagedImport(staged.state, { commit, setError });
     if (ok) {
       setStaged(null);
-      setImportMessage('Import applied.');
+      setImportMessage(t('importApplied'));
     }
   }
 
@@ -164,11 +166,9 @@ export default function App() {
         {importMessage ? <p className="notice" role="status">{importMessage}</p> : null}
 
         {staged ? (
-          <section className="card" aria-label="Import preview">
-            <h2>Import preview</h2>
-            <p className="notice">
-              Confirming will replace the current workspace with the counts below.
-            </p>
+          <section className="card" aria-label={t('importPreview')}>
+            <h2>{t('importPreview')}</h2>
+            <p className="notice">{t('importReplaceWarning')}</p>
             <ul className="list">
               <StatCard label={t('projects')} value={staged.summary.projects} />
               <StatCard label={t('evidence')} value={staged.summary.evidence} />
@@ -179,7 +179,7 @@ export default function App() {
             </ul>
             <div className="row" style={{ marginTop: 12 }}>
               <button className="btn" type="button" disabled={notReady} onClick={confirmImport}>
-                Confirm Import
+                {t('confirmImport')}
               </button>
               <button className="btn secondary" type="button" onClick={cancelImport}>
                 {t('cancel')}

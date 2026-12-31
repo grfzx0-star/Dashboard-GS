@@ -16,6 +16,10 @@ export const translations = {
     DEMO_DATA: 'Demo Data',
     projectIsolationNote: 'projectId provides logical separation, not encryption.',
     loading: 'Loading…', saving: 'Saving…', saveError: 'Save failed',
+    importPreview: 'Import preview',
+    importReplaceWarning: 'Confirming will replace the current workspace with the counts below.',
+    confirmImport: 'Confirm Import',
+    importApplied: 'Import applied.'
   },
   de: {
     appTitle: 'Dashboard-GS',
@@ -34,6 +38,10 @@ export const translations = {
     DEMO_DATA: 'Demodaten',
     projectIsolationNote: 'projectId bietet logische Trennung, keine Verschlüsselung.',
     loading: 'Lädt…', saving: 'Speichert…', saveError: 'Speichern fehlgeschlagen',
+    importPreview: 'Importvorschau',
+    importReplaceWarning: 'Bestätigen ersetzt den aktuellen Arbeitsbereich durch die untenstehenden Zahlen.',
+    confirmImport: 'Import bestätigen',
+    importApplied: 'Import übernommen.'
   },
   ar: {
     appTitle: 'Dashboard-GS',
@@ -52,6 +60,10 @@ export const translations = {
     DEMO_DATA: 'بيانات تجريبية',
     projectIsolationNote: 'projectId يوفر فصلاً منطقياً وليس تشفيراً.',
     loading: 'جارٍ التحميل…', saving: 'جارٍ الحفظ…', saveError: 'فشل الحفظ',
+    importPreview: 'معاينة الاستيراد',
+    importReplaceWarning: 'التأكيد سيستبدل مساحة العمل الحالية بالعدّادات أدناه.',
+    confirmImport: 'تأكيد الاستيراد',
+    importApplied: 'تم تطبيق الاستيراد.'
   },
 };
 
