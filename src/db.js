@@ -15,7 +15,7 @@ export const VALID_TRANSITIONS = {
   VERIFIED: [],
   PENDING_VERIFICATION: ['VERIFIED', 'ASSUMPTION', 'DEMO_DATA'],
   ASSUMPTION: ['PENDING_VERIFICATION'],
-  DEMO_DATA: ['PENDING_VERIFICATION'],
+  DEMO_DATA: [],
 };
 
 export function canTransition(from, to) {
@@ -137,7 +137,8 @@ export function validateSnapshot(obj) {
       return { ok: false, reason: `INVALID_VERIFICATION_LOG: "${log.id || '?'}" has an invalid transition ${log.from} -> ${log.to}` };
     }
     // R-02: a known pair of states is not enough — the transition must be allowed.
-    if (!canTransition(log.from, log.to)) {
+    // Logs written before D8a are exempt (their history is kept, not re-judged).
+    if (!log.legacy && !canTransition(log.from, log.to)) {
       return { ok: false, reason: `INVALID_TRANSITION: "${log.id || '?'}" cannot go from ${log.from} to ${log.to}` };
     }
     if (typeof log.evidenceId !== 'string' || !log.evidenceId.trim()) {
@@ -287,6 +288,24 @@ export function migrateSnapshot(obj) {
   return obj;
 }
 
+/**
+ * D8a: DEMO_DATA became a terminal state. Verification logs written before that
+ * decision may still carry a transition out of DEMO_DATA; they are marked
+ * `legacy` so the history is preserved and not re-judged by the new rule.
+ */
+export function markLegacyLogs(obj) {
+  if (!obj || !Array.isArray(obj.verificationLogs)) return obj;
+  let changed = false;
+  const verificationLogs = obj.verificationLogs.map((log) => {
+    if (log && log.from === 'DEMO_DATA' && !log.legacy) {
+      changed = true;
+      return { ...log, legacy: true };
+    }
+    return log;
+  });
+  return changed ? { ...obj, verificationLogs } : obj;
+}
+
 function hostOf(url) {
   try {
     const u = new URL(url);
@@ -427,7 +446,7 @@ export async function loadOrMigrate() {
 
   if (!existing) return initialSnapshot();
 
-  const current = migrateLegacyNews(migrateSnapshot(existing));
+  const current = markLegacyLogs(migrateLegacyNews(migrateSnapshot(existing)));
   const check = validateSnapshot(current);
   if (check.ok) {
     if (current !== existing) {

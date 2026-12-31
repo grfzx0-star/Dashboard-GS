@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validateSnapshot, prepareImport } from './db.js';
+import { validateSnapshot, prepareImport, canTransition, markLegacyLogs } from './db.js';
 
 function base(overrides = {}) {
   return {
@@ -224,5 +224,40 @@ describe('Phase 1 — import normalises a missing activeProjectId', () => {
     const r = prepareImport(JSON.stringify({ ...withProject, activeProjectId: 'ghost' }));
     expect(r.ok).toBe(false);
     expect(r.reason).toContain('INVALID_ACTIVE_PROJECT');
+  });
+});
+
+describe('D8a — DEMO_DATA is a terminal state', () => {
+  it('does not allow leaving DEMO_DATA', () => {
+    expect(canTransition('DEMO_DATA', 'PENDING_VERIFICATION')).toBe(false);
+    expect(canTransition('DEMO_DATA', 'VERIFIED')).toBe(false);
+    expect(canTransition('DEMO_DATA', 'ASSUMPTION')).toBe(false);
+  });
+
+  it('rejects a new log that leaves DEMO_DATA', () => {
+    const r = validateSnapshot(base({
+      evidence: [{ id: 'e1', projectId: 'p1', title: 'A', state: 'PENDING_VERIFICATION', evidenceRef: '' }],
+      verificationLogs: [{ id: 'l1', evidenceId: 'e1', from: 'DEMO_DATA', to: 'PENDING_VERIFICATION', timestamp: 1 }],
+    }));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('INVALID_TRANSITION');
+  });
+
+  it('keeps a legacy log valid once it is marked', () => {
+    const legacy = markLegacyLogs({
+      verificationLogs: [{ id: 'l1', evidenceId: 'e1', from: 'DEMO_DATA', to: 'PENDING_VERIFICATION', timestamp: 1 }],
+    });
+    expect(legacy.verificationLogs[0].legacy).toBe(true);
+
+    const r = validateSnapshot(base({
+      evidence: [{ id: 'e1', projectId: 'p1', title: 'A', state: 'PENDING_VERIFICATION', evidenceRef: '' }],
+      verificationLogs: legacy.verificationLogs,
+    }));
+    expect(r.ok).toBe(true);
+  });
+
+  it('markLegacyLogs leaves other logs untouched', () => {
+    const s = { verificationLogs: [{ id: 'l2', evidenceId: 'e1', from: 'PENDING_VERIFICATION', to: 'VERIFIED', timestamp: 1 }] };
+    expect(markLegacyLogs(s)).toBe(s);
   });
 });
