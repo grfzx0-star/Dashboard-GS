@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   DB_NAME,
   DB_VERSION,
@@ -277,5 +277,32 @@ describe('IndexedDB persistence (fake-indexeddb)', () => {
     expect(backup.snapshot).toEqual(broken);
     expect(backup.reason).toContain('schemaVersion');
     expect(typeof backup.backedUpAt).toBe('number');
+  });
+
+  it('loadOrMigrate refuses to reset when the backup write fails (F-DATA-1 failure path)', async () => {
+    const broken = { schemaVersion: 1, projects: 'nope' };
+    await saveState(broken);
+
+    const realOpen = indexedDB.open.bind(indexedDB);
+    let calls = 0;
+    const spy = vi.spyOn(indexedDB, 'open').mockImplementation((...args) => {
+      calls += 1;
+      // call 1 = loadState, call 2 = the backup putRaw → make it fail
+      if (calls === 2) {
+        const fake = { error: new Error('quota exceeded') };
+        setTimeout(() => { if (fake.onerror) fake.onerror(); }, 0);
+        return fake;
+      }
+      return realOpen(...args);
+    });
+
+    try {
+      await expect(loadOrMigrate()).rejects.toThrow(/refusing to reset/);
+      spy.mockRestore();
+      // the invalid record must still be in the store — nothing was discarded
+      expect(await loadState()).toEqual(broken);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

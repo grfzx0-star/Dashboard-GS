@@ -151,27 +151,35 @@ export async function loadRaw(key) {
 }
 
 export async function loadOrMigrate() {
+  let existing;
   try {
-    const existing = await loadState();
-    if (!existing) return initialSnapshot();
-    const check = validateSnapshot(existing);
-    if (check.ok) return existing;
-    console.warn('Existing snapshot invalid:', check.reason);
-    // F-DATA-1: preserve the discarded record before resetting.
-    try {
-      await putRaw(CORRUPT_BACKUP_KEY, {
-        snapshot: existing,
-        reason: check.reason,
-        backedUpAt: Date.now(),
-      });
-    } catch (backupErr) {
-      console.warn('Failed to back up invalid snapshot:', backupErr);
-    }
-    return initialSnapshot();
+    existing = await loadState();
   } catch (err) {
     console.warn('Failed to load state:', err);
     return initialSnapshot();
   }
+
+  if (!existing) return initialSnapshot();
+
+  const check = validateSnapshot(existing);
+  if (check.ok) return existing;
+
+  console.warn('Existing snapshot invalid:', check.reason);
+  // F-DATA-1: preserve the discarded record before resetting.
+  try {
+    await putRaw(CORRUPT_BACKUP_KEY, {
+      snapshot: existing,
+      reason: check.reason,
+      backedUpAt: Date.now(),
+    });
+  } catch (backupErr) {
+    // F-DATA-1 failure path: never reset unless the backup was written.
+    console.warn('Failed to back up invalid snapshot:', backupErr);
+    throw new Error(
+      `loadOrMigrate: refusing to reset, backup failed (${backupErr && backupErr.message ? backupErr.message : backupErr})`,
+    );
+  }
+  return initialSnapshot();
 }
 
 export function appendVerificationLog(state, evidenceId, from, to, reason = '') {
