@@ -14,12 +14,16 @@ export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
 export const IMPORT_TOO_LARGE = 'File is larger than 5 MB: import rejected.';
 
+export const IMPORT_SIZE_UNKNOWN = 'File size could not be read: import rejected.';
+
 /**
  * Size guard. `file` is anything with a numeric `size` (a File or a test double).
  * Returns a reason to refuse, or null when the file may be read.
  */
 export function checkImportSize(file) {
-  const size = file && typeof file.size === 'number' ? file.size : 0;
+  const size = file && typeof file.size === 'number' ? file.size : null;
+  // Fail closed: a file whose size cannot be read is refused rather than assumed small.
+  if (size === null || !Number.isFinite(size) || size < 0) return IMPORT_SIZE_UNKNOWN;
   if (size > MAX_IMPORT_BYTES) return IMPORT_TOO_LARGE;
   return null;
 }
