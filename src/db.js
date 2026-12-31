@@ -105,8 +105,8 @@ export function validateSnapshot(obj) {
         return { ok: false, reason: 'news url is not a valid URL' };
       }
     }
-    if (n.publishedAt && !/^\d{4}-\d{2}(-\d{2})?$/.test(String(n.publishedAt))) {
-      return { ok: false, reason: 'news publishedAt must be YYYY-MM or YYYY-MM-DD' };
+    if (n.publishedAt && !isValidPublishedAt(String(n.publishedAt))) {
+      return { ok: false, reason: 'news publishedAt must be a valid YYYY-MM or YYYY-MM-DD date' };
     }
   }
   return { ok: true };
@@ -211,7 +211,25 @@ function hostOf(url) {
   }
 }
 
-const DATE_RE = /^\d{4}-\d{2}(-\d{2})?$/;
+const DATE_RE = /^\d{4}-(\d{2})(?:-(\d{2}))?$/;
+
+/**
+ * Strict calendar check for `publishedAt`. The shape `YYYY-MM(-DD)` is not
+ * enough — 2026-99, 2026-13-40 and 2026-02-31 must be rejected.
+ */
+export function isValidPublishedAt(value) {
+  if (typeof value !== 'string') return false;
+  const s = value.trim();
+  const m = DATE_RE.exec(s);
+  if (!m) return false;
+  const year = Number(s.slice(0, 4));
+  const month = Number(m[1]);
+  if (month < 1 || month > 12) return false;
+  if (m[2] === undefined) return true; // YYYY-MM
+  const day = Number(m[2]);
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return day >= 1 && day <= daysInMonth;
+}
 
 /** Deterministic fallback id (djb2) so a record without an id migrates once only. */
 function stableNewsId(projectId, headline, url) {
@@ -244,7 +262,7 @@ export function migrateLegacyNews(state) {
 
     const url = typeof r.url === 'string' ? r.url.trim() : '';
     if (!hostOf(url)) continue; // invalid or non-http(s) url → not migrated
-    const date = typeof r.date === 'string' && DATE_RE.test(r.date.trim()) ? r.date.trim() : '';
+    const date = typeof r.date === 'string' && isValidPublishedAt(r.date) ? r.date.trim() : '';
     const headline = (r.headline || r.title || '').trim();
     if (!headline) continue;
 

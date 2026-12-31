@@ -19,6 +19,7 @@ import {
   loadRaw,
   migrateSnapshot,
   migrateLegacyNews,
+  isValidPublishedAt,
   filterByProject,
   CORRUPT_BACKUP_KEY,
 } from './db.js';
@@ -286,6 +287,29 @@ describe('filterByProject (F-UI-1)', () => {
   });
 });
 
+describe('isValidPublishedAt', () => {
+  it('accepts real calendar dates', () => {
+    expect(isValidPublishedAt('2026-12-30')).toBe(true);
+    expect(isValidPublishedAt('2026-12')).toBe(true);
+    expect(isValidPublishedAt('2024-02-29')).toBe(true); // leap year
+  });
+
+  it('rejects impossible dates that still match the YYYY-MM(-DD) shape', () => {
+    expect(isValidPublishedAt('2026-99')).toBe(false);
+    expect(isValidPublishedAt('2026-02-31')).toBe(false);
+    expect(isValidPublishedAt('2026-13-40')).toBe(false);
+    expect(isValidPublishedAt('2026-02-29')).toBe(false); // 2026 is not a leap year
+    expect(isValidPublishedAt('2026-00-10')).toBe(false);
+  });
+
+  it('rejects malformed or non-string input', () => {
+    expect(isValidPublishedAt('December 30')).toBe(false);
+    expect(isValidPublishedAt('')).toBe(false);
+    expect(isValidPublishedAt(null)).toBe(false);
+    expect(isValidPublishedAt(20261230)).toBe(false);
+  });
+});
+
 describe('migrateLegacyNews (research -> newsItems)', () => {
   const legacy = (id, extra = {}) => ({
     id,
@@ -370,6 +394,21 @@ describe('migrateLegacyNews (research -> newsItems)', () => {
     expect(twice).toBe(once);
     expect(twice.newsItems).toHaveLength(1);
     expect(twice.newsItems[0].id).toBe(once.newsItems[0].id);
+  });
+
+  it('drops an impossible publishedAt during migration', () => {
+    const s = migrateLegacyNews(stateWithResearch([legacy('n1', { date: '2026-02-31' })]));
+    expect(s.newsItems).toHaveLength(1);
+    expect(s.newsItems[0].publishedAt).toBe('');
+  });
+
+  it('validateSnapshot rejects an impossible publishedAt on a news item', () => {
+    const s = initialSnapshot();
+    s.projects.push({ id: 'p1', name: 'Alpha' });
+    s.newsItems.push({
+      id: 'n1', projectId: 'p1', title: 'X', verificationState: 'DEMO_DATA', publishedAt: '2026-99',
+    });
+    expect(validateSnapshot(s).ok).toBe(false);
   });
 
   it('migrates a v2 snapshot the way the import path does (P1)', () => {
