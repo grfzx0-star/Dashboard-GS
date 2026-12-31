@@ -140,7 +140,7 @@ export function validateSnapshot(obj) {
     // R-02: a known pair of states is not enough — the transition must be allowed.
     // A log may only claim the pre-D8a exemption if it really is that record.
     if (log.legacy) {
-      if (!isPreD8aDemoLog(log)) {
+      if (!isLegacyDemoLog(log)) {
         return { ok: false, reason: `INVALID_LEGACY_LOG: "${log.id || '?'}" claims the D8a exemption but is not a DEMO_DATA -> PENDING_VERIFICATION log` };
       }
     } else if (!canTransition(log.from, log.to)) {
@@ -338,7 +338,7 @@ export const D8A_DATE = '2026-12-18T00:00:00Z';
  * The one transition that was legal before D8a. A log already stored locally is
  * kept whatever its date, so no existing workspace is reset on upgrade.
  */
-export function isPreD8aDemoLog(log) {
+export function isLegacyDemoLog(log) {
   return !!log
     && log.from === 'DEMO_DATA'
     && typeof log.timestamp === 'number'
@@ -349,7 +349,7 @@ export function markLegacyLogs(obj) {
   if (!obj || !Array.isArray(obj.verificationLogs)) return obj;
   let changed = false;
   const verificationLogs = obj.verificationLogs.map((log) => {
-    if (isPreD8aDemoLog(log) && !log.legacy) {
+    if (isLegacyDemoLog(log) && !log.legacy) {
       changed = true;
       return { ...log, legacy: true };
     }

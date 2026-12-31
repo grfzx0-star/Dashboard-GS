@@ -1,20 +1,20 @@
 # Changelog
 
 Chronological record of Dashboard-GS changes, derived from the **merged** pull
-requests on `main`, verified against the GitHub API (34 merged pull requests:
-#1 … #35 without #25, which was closed without merge).
+requests on `main`, verified against the GitHub API (41 merged pull requests:
+#1 … #42 without #25, which was closed without merge).
 
 ## How to read this file
 
 - **Verified facts** — every entry was read from the GitHub API: pull request
   number, merge commit SHA, merged state. Nothing here is inferred.
 - **Ordering** — by pull request number, descending (not merge order: #28
-  merged before #27). 33 of the 34 merged pull requests landed on 2026-12-31;
+  merged before #27). 40 of the 41 merged pull requests landed on 2026-12-31;
   only #1 is from 2026-12-18, so a date sort would not describe the order the
   work arrived in.
 - **Original baseline** — `c253ad1` (merge of #26), when this changelog
   was initially prepared.
-- **Current baseline** — `3424848` (merge of #35).
+- **Current baseline** — `dd3b15e` (merge of #42).
 - **Status** — merged into `main` through PR #28.
 - **GitHub Releases** (`v1.0-rc` at `0e58a68`) are point-in-time snapshots,
   referenced here, not a substitute for history.
@@ -73,6 +73,13 @@ Tag `v1.0-rc` (prerelease) points at the merge commit of #23.
 
 ## After v1.0-rc
 
+- #42 `dd3b15e` fix(d8a): upgrade safety — a stored legacy log never resets the workspace
+- #41 `eb817f5` fix(d8a+r03): trusted legacy exemption + atomic compare-and-set writes
+- #40 `53b2556` fix(d8a): DEMO_DATA is a terminal state, with a compatibility path for old logs
+- #39 `85cb337` test(phase3): Playwright E2E and the cross-tab lost-update fix (R-03)
+- #38 `b5eb589` feat(phase2): research input validation in the UI
+- #37 `92b1eee` feat(phase2): evidence lifecycle — edit, update reference, fail-closed delete
+- #36 `d7d9459` fix(phase1): close R-01/R-02 validation gaps and reject undefined activeProjectId
 - #35 `3424848` docs: ADR-001 — multi-agent framework selection deferred
 - #34 `7a2beeb` feat(phase2): task lifecycle — toggle, rename and delete
 - #33 `c1b623e` fix(import): refuse a file whose size cannot be read (fail closed)
