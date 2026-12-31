@@ -275,6 +275,28 @@ describe('migrateSnapshot (v2 -> v3)', () => {
     const v3 = initialSnapshot();
     expect(migrateSnapshot(v3)).toBe(v3);
   });
+
+  it('does not rescue an incomplete v2 snapshot', () => {
+    // a v2 snapshot that is missing collections stays invalid after migration
+    const incomplete = { schemaVersion: 2, projects: [], settings: { language: 'en' } };
+    const migrated = migrateSnapshot(incomplete);
+    expect(migrated.schemaVersion).toBe(3);
+    expect(migrated.newsItems).toEqual([]);
+    expect(validateSnapshot(migrated).ok).toBe(false);
+  });
+
+  it('keeps legacy research news out of newsItems (no automatic conversion)', () => {
+    const v2 = {
+      schemaVersion: 2, projects: [{ id: 'p1', name: 'Alpha' }], activeProjectId: 'p1',
+      evidence: [], tasks: [],
+      research: [{ id: 'r1', projectId: 'p1', title: '[2026-12-30] Google…', headline: 'Google…', date: '2026-12-30', source: 'reuters.com', url: 'https://www.reuters.com/x' }],
+      verificationLogs: [], settings: { language: 'en', theme: 'light' },
+    };
+    const migrated = migrateSnapshot(v2);
+    expect(migrated.research).toHaveLength(1);
+    expect(migrated.newsItems).toEqual([]);
+    expect(validateSnapshot(migrated)).toEqual({ ok: true });
+  });
 });
 
 describe('appendVerificationLog', () => {
