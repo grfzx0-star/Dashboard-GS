@@ -139,7 +139,7 @@ export function validateSnapshot(obj) {
     }
     // R-02: a known pair of states is not enough — the transition must be allowed.
     // A log may only claim the pre-D8a exemption if it really is that record.
-    if (log.event === 'import_reset' && log.from === 'VERIFIED' && log.to === 'PENDING_VERIFICATION') {
+    if (isImportResetLog(log)) {
       // a demotion recorded by the import path is not a state-machine move
     } else if (log.legacy) {
       if (!isLegacyDemoLog(log)) {
@@ -340,6 +340,16 @@ export const D8A_DATE = '2026-12-18T00:00:00Z';
  * The one transition that was legal before D8a. A log already stored locally is
  * kept whatever its date, so no existing workspace is reset on upgrade.
  */
+/** A structural import_reset: exactly the demotion the import path records. */
+export function isImportResetLog(log) {
+  return !!log
+    && log.event === 'import_reset'
+    && log.from === 'VERIFIED'
+    && log.to === 'PENDING_VERIFICATION'
+    && log.reason === 'import_reset'
+    && log.actor === 'import';
+}
+
 export function isLegacyDemoLog(log) {
   return !!log
     && log.from === 'DEMO_DATA'
@@ -524,8 +534,9 @@ export function prepareImportedState(state) {
     ...(Array.isArray(state.verificationLogs) ? state.verificationLogs : []).map((l) => {
       if (!l || typeof l !== 'object') return l;
       const { legacy, event, ...rest } = l;      // incoming flags are never trusted
-      // ... but real DEMO_DATA history is re-marked here, so a workspace can
-      // re-import its own export.
+      // A genuine import_reset keeps its event so a workspace can re-import
+      // its own export; everything else loses the field.
+      if (isImportResetLog(l)) return { ...rest, event: 'import_reset' };
       return isLegacyDemoLog(rest) ? { ...rest, legacy: true } : rest;
     }),
     ...logs,
@@ -557,7 +568,13 @@ export async function loadOrMigrate() {
       try {
         const expected = typeof existing.revision === 'number' ? existing.revision : 0;
         const res = await saveStateIfRevision(current, expected);
-        if (!res.ok) console.warn('Migration write skipped: another writer got there first.');
+        if (res.ok) {
+          return { ...current, revision: res.revision };
+        }
+        // lost the race — read the newer state instead of returning a stale one
+        console.warn('Migration write skipped: another writer got there first.');
+        const fresh = await loadState();
+        if (fresh) return migrateLegacyNews(migrateSnapshot(fresh));
       } catch (err) {
         console.warn('Failed to persist migrated snapshot:', err);
       }
