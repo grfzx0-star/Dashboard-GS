@@ -23,3 +23,14 @@ describe('i18n — import preview strings', () => {
     expect(translations.ar.importReplaceWarning).not.toBe(translations.en.importReplaceWarning);
   });
 });
+
+import { revisionOf } from './utils.js';
+
+describe('phase 3 — the revision a preview is pinned to', () => {
+  it('uses the snapshot revision', () => expect(revisionOf({ revision: 7 })).toBe(7));
+  it('falls back to 0 for a workspace created before revisions', () => {
+    expect(revisionOf({})).toBe(0);
+    expect(revisionOf(null)).toBe(0);
+    expect(revisionOf({ revision: 'x' })).toBe(0);
+  });
+});

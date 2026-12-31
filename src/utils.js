@@ -26,3 +26,8 @@ export function download(filename, text, mime = 'text/plain;charset=utf-8') {
   a.remove();
   URL.revokeObjectURL(url);
 }
+
+/** The revision a snapshot represents; a workspace created before revisions existed is 0. */
+export function revisionOf(snapshot) {
+  return snapshot && typeof snapshot.revision === 'number' ? snapshot.revision : 0;
+}
