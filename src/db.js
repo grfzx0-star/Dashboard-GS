@@ -35,6 +35,15 @@ export function validateTransition(record, to) {
   return { ok: true };
 }
 
+/**
+ * F-UI-1: project isolation must be visible in the UI, not only stored.
+ * Returns the records that belong to the given project (or [] when none is active).
+ */
+export function filterByProject(items, projectId) {
+  if (!projectId || !Array.isArray(items)) return [];
+  return items.filter((x) => x && x.projectId === projectId);
+}
+
 export function initialSnapshot() {
   return {
     schemaVersion: SCHEMA_VERSION,

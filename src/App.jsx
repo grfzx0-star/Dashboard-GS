@@ -5,6 +5,7 @@ import {
   validateSnapshot,
   validateTransition,
   applyTransition,
+  filterByProject,
   loadOrMigrate,
   saveState,
 } from './db.js';
@@ -184,7 +185,8 @@ export default function App() {
   function exportCsv() {
     const rows = [
       ['id', 'projectId', 'title', 'state', 'evidenceRef'],
-      ...snapshot.evidence.map((e) => [e.id, e.projectId, e.title, e.state, e.evidenceRef || '']),
+      ...filterByProject(snapshot.evidence, snapshot.activeProjectId)
+        .map((e) => [e.id, e.projectId, e.title, e.state, e.evidenceRef || '']),
     ];
     download('dashboard-gs-evidence.csv', '\uFEFF' + rowsToCSV(rows), 'text/csv;charset=utf-8;');
   }
@@ -358,7 +360,7 @@ export default function App() {
               </button>
             </div>
             <ul className="list" style={{ marginTop: 12 }}>
-              {snapshot.evidence.map((e) => (
+              {filterByProject(snapshot.evidence, snapshot.activeProjectId).map((e) => (
                 <li className="list-item" key={e.id}>
                   <span>
                     {e.title}
@@ -402,7 +404,7 @@ export default function App() {
               </button>
             </div>
             <ul className="list" style={{ marginTop: 12 }}>
-              {snapshot.tasks.map((task) => (
+              {filterByProject(snapshot.tasks, snapshot.activeProjectId).map((task) => (
                 <li className="list-item" key={task.id}><span>{task.title}</span></li>
               ))}
             </ul>
@@ -471,7 +473,7 @@ export default function App() {
               </button>
             </div>
             <ul className="list" style={{ marginTop: 12 }}>
-              {snapshot.research.map((item) => (
+              {filterByProject(snapshot.research, snapshot.activeProjectId).map((item) => (
                 <li className="list-item" key={item.id}>
                   <span>
                     {item.headline || item.title}
@@ -527,7 +529,7 @@ export default function App() {
               </button>
             </div>
             <ul className="list" style={{ marginTop: 12 }}>
-              {(snapshot.newsItems || []).map((n) => (
+              {filterByProject(snapshot.newsItems, snapshot.activeProjectId).map((n) => (
                 <li className="list-item" key={n.id}>
                   <span>
                     {n.title}
