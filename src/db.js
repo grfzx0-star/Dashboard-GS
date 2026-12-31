@@ -139,7 +139,7 @@ export function validateSnapshot(obj) {
     }
     // R-02: a known pair of states is not enough — the transition must be allowed.
     // A log may only claim the pre-D8a exemption if it really is that record.
-    if (log.event === 'import_reset') {
+    if (log.event === 'import_reset' && log.from === 'VERIFIED' && log.to === 'PENDING_VERIFICATION') {
       // a demotion recorded by the import path is not a state-machine move
     } else if (log.legacy) {
       if (!isLegacyDemoLog(log)) {

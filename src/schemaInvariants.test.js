@@ -395,3 +395,32 @@ describe('D10 — nothing arrives as VERIFIED', () => {
     expect(imported.state.evidence.filter((e) => e.state === 'VERIFIED')).toHaveLength(0);
   });
 });
+
+describe('D10 — import_reset does not become a general transition bypass', () => {
+  const ev = { id: 'e1', projectId: 'p1', title: 'A', state: 'PENDING_VERIFICATION', evidenceRef: '' };
+
+  it('rejects import_reset on any other transition', () => {
+    const r = validateSnapshot({
+      schemaVersion: 3,
+      projects: [{ id: 'p1', name: 'Alpha', createdAt: 1 }],
+      activeProjectId: 'p1',
+      evidence: [ev], tasks: [], research: [], newsItems: [],
+      verificationLogs: [{ id: 'l1', evidenceId: 'e1', from: 'ASSUMPTION', to: 'VERIFIED', timestamp: 1, event: 'import_reset' }],
+      settings: { language: 'en' },
+    });
+    expect(r.ok).toBe(false);
+    expect(r.reason).toContain('INVALID_TRANSITION');
+  });
+
+  it('accepts import_reset only as VERIFIED -> PENDING_VERIFICATION', () => {
+    const r = validateSnapshot({
+      schemaVersion: 3,
+      projects: [{ id: 'p1', name: 'Alpha', createdAt: 1 }],
+      activeProjectId: 'p1',
+      evidence: [ev], tasks: [], research: [], newsItems: [],
+      verificationLogs: [{ id: 'l1', evidenceId: 'e1', from: 'VERIFIED', to: 'PENDING_VERIFICATION', timestamp: 1, event: 'import_reset' }],
+      settings: { language: 'en' },
+    });
+    expect(r.ok).toBe(true);
+  });
+});
