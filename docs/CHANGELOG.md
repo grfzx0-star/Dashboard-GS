@@ -1,19 +1,17 @@
 # Changelog
 
 Chronological record of Dashboard-GS changes, derived from the **merged** pull
-requests on `main`, verified against the GitHub API (25 merged pull requests:
-#1 … #26 without #25, which was closed without merge).
+requests on `main`, verified against the GitHub API (27 merged pull requests:
+#1 … #28 without #25, which was closed without merge).
 
 ## How to read this file
 
 - **Verified facts** — every entry was read from the GitHub API: pull request
   number, merge commit SHA, merged state. Nothing here is inferred.
 - **Ordering** — by pull request number, which follows the merge ancestry.
-  24 of the 25 merged pull requests landed on 2026-12-31; only #1 is from
+  26 of the 27 merged pull requests landed on 2026-12-31; only #1 is from
   2026-12-18. A date sort would not describe the order the work arrived in.
-- **Baseline** — reflects `main` at `c253ad1` (merge of #26).
-- **Status** — this file is added by the `docs/archive-reconciliation` pull
-  request. It is a draft until that pull request is merged into `main`.
+- **Baseline** — reflects `main` at `90fd333` (merge of #27).
 - **GitHub Releases** (`v1.0-rc` at `0e58a68`) are point-in-time snapshots,
   referenced here, not a substitute for history.
 - Work that is not merged is not listed. It is added only after its number,
@@ -71,6 +69,8 @@ Tag `v1.0-rc` (prerelease) points at the merge commit of #23.
 
 ## After v1.0-rc
 
+- #28 `771adab` docs: reconcile the local archive and record the verified PR history
+- #27 `90fd333` fix(phase0): hydration lock and serialised mutations
 - #26 `c253ad1` feat(pwa): add manifest and icons so the app is installable
 - #24 `232f2d3` feat(reports): per-project report module with CSV/JSON export
 
