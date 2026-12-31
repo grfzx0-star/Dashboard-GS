@@ -70,7 +70,7 @@ the documentation patch that accompanies this register.
 
 ## 5. G-1 … G-6
 
-Governance / repository items. G-6 is settled; G-5 remains open. G-1 … G-4 are
+Governance / repository items. G-5 and G-6 are closed. G-1 … G-4 are
 **not findings against the Dashboard-GS code** — they are external multi-harness
 research items tracked outside this repository and are recorded here only so the
 register is complete.
@@ -81,7 +81,7 @@ register is complete.
 | G-2 | External multi-harness research — outside Dashboard-GS code scope | UNDEFINED IN REPO | No in-repo definition; no closure criteria supplied |
 | G-3 | External multi-harness research — outside Dashboard-GS code scope | UNDEFINED IN REPO | No in-repo definition; no closure criteria supplied |
 | G-4 | External multi-harness research — outside Dashboard-GS code scope | UNDEFINED IN REPO | No in-repo definition; no closure criteria supplied |
-| G-5 | Repository badge documentation state | **open** | PR #2 `docs: normalize repository badge` is still open and **not mergeable**: GitHub reports `mergeable = CONFLICTING`, `mergeStateStatus = DIRTY`. The branch touches `README.md`, which also changed on `main` in `c9bc470` ("Add repository identity badge to README"), so the branch needs a rebase before it can be merged. Documentation-only change; it does not block the audit cycle. |
+| G-5 | Repository badge documentation state | closed | PR #2 was rebased onto `main` (`a9b7aa1`) and merged in `9f79cdd`. The `README.md` conflict with `c9bc470` was resolved by keeping both badges: the shields.io repository badge and `assets/repository-identity.svg`. |
 | G-6 | CI / branch protection | closed | GitHub Actions workflow `.github/workflows/ci.yml` is active and branch protection has been in place since PR #4 |
 
 G-1 … G-4 stay `UNDEFINED IN REPO` until closure criteria are supplied from outside
@@ -124,8 +124,9 @@ Not covered by this evidence:
 
 ## 8. Remaining work
 
-1. **G-5** — rebase PR #2 onto `main` to resolve the `README.md` conflict, then merge or close it.
-2. **G-1 … G-4** — external multi-harness research, tracked outside this repository.
+1. **G-1 … G-4** — external multi-harness research, tracked outside this repository.
+
+No open finding remains inside this repository.
 
 ---
 
