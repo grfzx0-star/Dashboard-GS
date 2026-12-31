@@ -18,6 +18,7 @@ import {
   applyTransition,
   loadRaw,
   migrateSnapshot,
+  migrateLegacyNews,
   filterByProject,
   CORRUPT_BACKUP_KEY,
 } from './db.js';
@@ -282,6 +283,80 @@ describe('filterByProject (F-UI-1)', () => {
 
   it('returns an empty array for a non-array input', () => {
     expect(filterByProject(undefined, 'p1')).toEqual([]);
+  });
+});
+
+describe('migrateLegacyNews (research -> newsItems)', () => {
+  const legacy = (id, extra = {}) => ({
+    id,
+    projectId: 'p1',
+    title: '[2026-12-30] Legacy headline',
+    kind: 'news',
+    headline: 'Legacy headline',
+    date: '2026-12-30',
+    source: 'reuters.com',
+    url: 'https://www.reuters.com/a',
+    content: '',
+    ...extra,
+  });
+
+  function stateWithResearch(items) {
+    const s = initialSnapshot();
+    s.projects.push({ id: 'p1', name: 'Alpha' });
+    s.research.push(...items);
+    return s;
+  }
+
+  it('lifts qualified news records into newsItems', () => {
+    const s = migrateLegacyNews(stateWithResearch([legacy('n1'), legacy('n2')]));
+    expect(s.newsItems).toHaveLength(2);
+    expect(s.newsItems[0]).toMatchObject({
+      id: 'n1', projectId: 'p1', title: 'Legacy headline', source: 'reuters.com',
+      publishedAt: '2026-12-30', url: 'https://www.reuters.com/a',
+      category: 'AI', verificationState: 'DEMO_DATA', evidenceRef: '',
+    });
+  });
+
+  it('keeps the original research records untouched', () => {
+    const s = migrateLegacyNews(stateWithResearch([legacy('n1')]));
+    expect(s.research).toHaveLength(1);
+    expect(s.research[0].id).toBe('n1');
+  });
+
+  it('is idempotent (a second run adds nothing)', () => {
+    const once = migrateLegacyNews(stateWithResearch([legacy('n1'), legacy('n2')]));
+    const twice = migrateLegacyNews(once);
+    expect(twice.newsItems).toHaveLength(2);
+    expect(twice).toBe(once);
+  });
+
+  it('skips records that are not structured news', () => {
+    const plain = { id: 'r1', projectId: 'p1', title: 'plain note' };
+    const s = migrateLegacyNews(stateWithResearch([legacy('n1'), plain]));
+    expect(s.newsItems).toHaveLength(1);
+    expect(s.newsItems[0].id).toBe('n1');
+  });
+
+  it('skips records with a non-http(s) or missing url', () => {
+    const bad = legacy('n2', { url: 'javascript:alert(1)' });
+    const s = migrateLegacyNews(stateWithResearch([bad]));
+    expect(s.newsItems).toHaveLength(0);
+  });
+
+  it('does not duplicate a record already present in newsItems', () => {
+    const base = stateWithResearch([legacy('n1')]);
+    base.newsItems.push({
+      id: 'n1', projectId: 'p1', title: 'already there',
+      verificationState: 'DEMO_DATA', evidenceRef: '',
+    });
+    const s = migrateLegacyNews(base);
+    expect(s.newsItems).toHaveLength(1);
+    expect(s.newsItems[0].title).toBe('already there');
+  });
+
+  it('returns the same object when there is nothing to migrate', () => {
+    const s = stateWithResearch([]);
+    expect(migrateLegacyNews(s)).toBe(s);
   });
 });
 

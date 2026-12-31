@@ -201,6 +201,64 @@ export function migrateSnapshot(obj) {
   return obj;
 }
 
+function hostOf(url) {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+    return u.hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
+
+const DATE_RE = /^\d{4}-\d{2}(-\d{2})?$/;
+
+/**
+ * F-DATA-3 / PR #12: lift structured legacy news out of `research` into `newsItems`.
+ *
+ * - only records that already carry `headline` + a valid http(s) `url`
+ * - idempotent: a record whose id already exists in `newsItems` is skipped
+ * - the original `research` records are kept untouched
+ * - `verificationState` is always DEMO_DATA and `evidenceRef` stays empty,
+ *   so the VERIFIED rule (VERIFIED => evidenceRef) is never bypassed
+ */
+export function migrateLegacyNews(state) {
+  if (!state || !Array.isArray(state.research) || !Array.isArray(state.newsItems)) return state;
+  const known = new Set(state.newsItems.map((n) => n && n.id));
+  const additions = [];
+
+  for (const r of state.research) {
+    if (!r || typeof r !== 'object') continue;
+    const isNews = r.kind === 'news' || (typeof r.headline === 'string' && typeof r.url === 'string');
+    if (!isNews) continue;
+    const id = r.id || `news-${Date.now()}-${additions.length}`;
+    if (known.has(id)) continue;
+
+    const url = typeof r.url === 'string' ? r.url.trim() : '';
+    if (!hostOf(url)) continue; // invalid or non-http(s) url → not migrated
+    const date = typeof r.date === 'string' && DATE_RE.test(r.date.trim()) ? r.date.trim() : '';
+    const headline = (r.headline || r.title || '').trim();
+    if (!headline) continue;
+
+    known.add(id);
+    additions.push({
+      id,
+      projectId: r.projectId,
+      title: headline,
+      source: r.source || hostOf(url),
+      publishedAt: date,
+      summary: r.content || '',
+      url,
+      category: r.category || 'AI',
+      verificationState: 'DEMO_DATA',
+      evidenceRef: '',
+    });
+  }
+
+  if (additions.length === 0) return state;
+  return { ...state, newsItems: [...state.newsItems, ...additions] };
+}
+
 export async function loadOrMigrate() {
   let existing;
   try {
@@ -215,7 +273,7 @@ export async function loadOrMigrate() {
 
   if (!existing) return initialSnapshot();
 
-  const current = migrateSnapshot(existing);
+  const current = migrateLegacyNews(migrateSnapshot(existing));
   const check = validateSnapshot(current);
   if (check.ok) {
     if (current !== existing) {

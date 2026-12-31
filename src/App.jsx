@@ -6,6 +6,7 @@ import {
   validateTransition,
   applyTransition,
   filterByProject,
+  migrateLegacyNews,
   loadOrMigrate,
   saveState,
 } from './db.js';
@@ -203,12 +204,13 @@ export default function App() {
         setError('Invalid JSON: import rejected.');
         return;
       }
-      const check = validateSnapshot(parsed);
+      const migrated = migrateLegacyNews(parsed);
+      const check = validateSnapshot(migrated);
       if (!check.ok) {
         setError(`Invalid snapshot: ${check.reason}`);
         return;
       }
-      commit(parsed);
+      commit(migrated);
     };
     reader.readAsText(file);
     event.target.value = '';
