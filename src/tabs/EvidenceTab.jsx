@@ -8,7 +8,7 @@ import {
 import { StateBadge } from '../ui/badges.jsx';
 import { newId } from '../utils.js';
 
-export function EvidenceTab({ snapshot, t, commit, setError, activeProject }) {
+export function EvidenceTab({ snapshot, t, mutate, setError, activeProject }) {
   const [draft, setDraft] = useState('');
   const [draftRef, setDraftRef] = useState('');
 
@@ -19,24 +19,26 @@ export function EvidenceTab({ snapshot, t, commit, setError, activeProject }) {
     }
     const text = draft.trim();
     if (!text) return;
-    commit({
-      ...snapshot,
+    mutate((s) => ({
+      ...s,
       evidence: [
-        ...snapshot.evidence,
+        ...s.evidence,
         { id: newId(), projectId: activeProject.id, title: text, state: 'PENDING_VERIFICATION', evidenceRef: draftRef.trim() },
       ],
-    });
+    }));
     setDraft('');
     setDraftRef('');
   }
 
   function transition(evidenceId, to) {
-    const result = applyTransition(snapshot, evidenceId, to, '', 'ui');
-    if (!result.ok) {
-      setError(result.reason);
-      return;
-    }
-    commit(result.state);
+    mutate((s) => {
+      const result = applyTransition(s, evidenceId, to, '', 'ui');
+      if (!result.ok) {
+        setError(result.reason);
+        return null;
+      }
+      return result.state;
+    });
   }
 
   return (

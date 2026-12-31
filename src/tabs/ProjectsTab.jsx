@@ -1,18 +1,18 @@
 import { useState } from 'react';
 import { newId } from '../utils.js';
 
-export function ProjectsTab({ snapshot, t, commit }) {
+export function ProjectsTab({ snapshot, t, mutate }) {
   const [draft, setDraft] = useState('');
 
   function addProject() {
     const name = draft.trim();
     if (!name) return;
     const project = { id: newId(), name, createdAt: Date.now() };
-    commit({
-      ...snapshot,
-      projects: [...snapshot.projects, project],
-      activeProjectId: snapshot.activeProjectId || project.id,
-    });
+    mutate((s) => ({
+      ...s,
+      projects: [...s.projects, project],
+      activeProjectId: s.activeProjectId || project.id,
+    }));
     setDraft('');
   }
 
@@ -39,7 +39,7 @@ export function ProjectsTab({ snapshot, t, commit }) {
               <button
                 className="btn tiny secondary"
                 type="button"
-                onClick={() => commit({ ...snapshot, activeProjectId: p.id })}
+                onClick={() => mutate((s) => ({ ...s, activeProjectId: p.id }))}
               >
                 {p.id === snapshot.activeProjectId ? '•' : t('save')}
               </button>

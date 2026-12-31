@@ -30,7 +30,7 @@ const TAB_VIEWS = {
 };
 
 export default function App() {
-  const { snapshot, status, error, setError, commit } = useWorkspace();
+  const { snapshot, status, error, setError, commit, mutate } = useWorkspace();
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [tab, setTab] = useState('overview');
   const fileRef = useRef(null);
@@ -47,7 +47,7 @@ export default function App() {
   }, []);
 
   function setLanguage(language) {
-    commit({ ...snapshot, settings: { ...snapshot.settings, language } });
+    mutate((s) => ({ ...s, settings: { ...s.settings, language } }));
   }
 
   function exportJson() {
@@ -130,7 +130,7 @@ export default function App() {
         ) : null}
         {error ? <p className="error" role="alert">{error}</p> : null}
 
-        <View snapshot={snapshot} t={t} lang={lang} commit={commit} setError={setError} activeProject={activeProject} />
+        <View snapshot={snapshot} t={t} lang={lang} commit={commit} mutate={mutate} setError={setError} activeProject={activeProject} />
       </main>
     </div>
   );

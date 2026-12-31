@@ -3,7 +3,7 @@ import { filterByProject } from '../db.js';
 import { StateBadge } from '../ui/badges.jsx';
 import { newId, safeHref } from '../utils.js';
 
-export function AiNewsTab({ snapshot, t, commit, setError, activeProject }) {
+export function AiNewsTab({ snapshot, t, mutate, setError, activeProject }) {
   const [draft, setDraft] = useState('');
   const [draftDate, setDraftDate] = useState('');
   const [draftUrl, setDraftUrl] = useState('');
@@ -22,10 +22,10 @@ export function AiNewsTab({ snapshot, t, commit, setError, activeProject }) {
     } catch {
       source = '';
     }
-    commit({
-      ...snapshot,
+    mutate((s) => ({
+      ...s,
       newsItems: [
-        ...snapshot.newsItems,
+        ...s.newsItems,
         {
           id: newId(),
           projectId: activeProject.id,
@@ -39,7 +39,7 @@ export function AiNewsTab({ snapshot, t, commit, setError, activeProject }) {
           evidenceRef: '',
         },
       ],
-    });
+    }));
     setDraft('');
     setDraftUrl('');
     setDraftDate('');
