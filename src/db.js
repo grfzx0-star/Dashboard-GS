@@ -72,8 +72,17 @@ export function validateSnapshot(obj) {
   if (!['en', 'de', 'ar'].includes(obj.settings.language)) {
     return { ok: false, reason: 'invalid language' };
   }
+  for (const p of obj.projects) {
+    if (!p || typeof p !== 'object' || Array.isArray(p)) {
+      return { ok: false, reason: 'projects record is not an object' };
+    }
+  }
   for (const f of ['evidence', 'tasks', 'research', 'newsItems']) {
     for (const r of obj[f]) {
+      // C-1: a null/primitive entry used to throw a TypeError instead of failing validation
+      if (!r || typeof r !== 'object' || Array.isArray(r)) {
+        return { ok: false, reason: `${f} record is not an object` };
+      }
       if (typeof r.projectId !== 'string' || !r.projectId) {
         return { ok: false, reason: `${f} record missing projectId` };
       }

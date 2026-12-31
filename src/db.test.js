@@ -559,6 +559,69 @@ describe('appendVerificationLog', () => {
   });
 });
 
+describe('validateSnapshot null/type guards (C-1)', () => {
+  function snap() {
+    const s = initialSnapshot();
+    s.projects.push({ id: 'p1', name: 'Alpha' });
+    return s;
+  }
+
+  it('rejects null inside evidence instead of throwing', () => {
+    const s = snap();
+    s.evidence.push(null);
+    let out;
+    expect(() => { out = validateSnapshot(s); }).not.toThrow();
+    expect(out.ok).toBe(false);
+    expect(out.reason).toContain('evidence');
+  });
+
+  it('rejects null inside newsItems instead of throwing', () => {
+    const s = snap();
+    s.newsItems.push(null);
+    let out;
+    expect(() => { out = validateSnapshot(s); }).not.toThrow();
+    expect(out.ok).toBe(false);
+  });
+
+  it('rejects primitive entries in every checked collection', () => {
+    for (const f of ['evidence', 'tasks', 'research', 'newsItems']) {
+      const s = snap();
+      s[f].push('a string');
+      let out;
+      expect(() => { out = validateSnapshot(s); }).not.toThrow();
+      expect(out.ok).toBe(false);
+    }
+  });
+
+  it('rejects undefined entries', () => {
+    const s = snap();
+    s.tasks.push(undefined);
+    let out;
+    expect(() => { out = validateSnapshot(s); }).not.toThrow();
+    expect(out.ok).toBe(false);
+  });
+
+  it('rejects a null project record as well', () => {
+    const s = snap();
+    s.projects.push(null);
+    const out = validateSnapshot(s);
+    expect(out.ok).toBe(false);
+    expect(out.reason).toContain('projects');
+  });
+
+  it('prepareImport rejects a snapshot containing null without throwing', () => {
+    const bad = {
+      schemaVersion: 3, projects: [{ id: 'p1', name: 'A' }], activeProjectId: 'p1',
+      evidence: [null], tasks: [], research: [], newsItems: [], verificationLogs: [],
+      settings: { language: 'en', theme: 'light' },
+    };
+    let out;
+    expect(() => { out = prepareImport(JSON.stringify(bad)); }).not.toThrow();
+    expect(out.ok).toBe(false);
+    expect(out.reason).toMatch(/^Invalid snapshot: /);
+  });
+});
+
 describe('applyTransition (D-01 — single source of truth)', () => {
   function snapshotWithEvidence(evidence) {
     const s = initialSnapshot();
