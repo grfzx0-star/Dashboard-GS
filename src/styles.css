@@ -1,4 +1,8 @@
 :root {
+  /* Scope A1: keeps native controls (select popups, checkboxes, scrollbars,
+     file inputs) on the dark side of the browser palette. The colour tokens
+     below stay exactly as they were. */
+  color-scheme: dark;
   --deep-slate: #0F172A;
   --card-slate: #1E293B;
   --electric-cyan: #38BDF8;
@@ -100,6 +104,13 @@ input, select {
   min-width: 160px;
 }
 
+/* Scope A1: with color-scheme: dark the native popup of #lang is painted by the
+   browser, so the options need their own dark surface to stay readable. */
+#lang option {
+  background-color: var(--deep-slate, #0F172A);
+  color: #F8FAFC;
+}
+
 .btn {
   border: none;
   border-radius: 8px;
@@ -163,3 +174,109 @@ a { color: var(--electric-cyan); }
 /* Phase 0: wraps the active tab so `disabled` on the fieldset disables every
    input and button inside it while the workspace is still loading. */
 .tab-panel { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+
+
+/* ==========================================================================
+   Scope A2: Print Stylesheet
+   Every rule lives inside @media print, so the on-screen rendering is
+   untouched. The screen theme is dark throughout, so the colour tokens are
+   re-declared as light values: .mono, .notice and .error read their colour
+   from var(--on-surface-variant) / var(--error) and would otherwise stay
+   pale grey on white paper.
+   ========================================================================== */
+@media print {
+  :root {
+    color-scheme: light;
+    --surface: #FFFFFF;
+    --background: #FFFFFF;
+    --surface-container: #FFFFFF;
+    --surface-container-low: #FFFFFF;
+    --surface-container-high: #FFFFFF;
+    --surface-container-highest: #FFFFFF;
+    --on-surface: #0F172A;
+    --on-background: #0F172A;
+    --on-surface-variant: #334155;
+    --outline: #475569;
+    --outline-variant: #94A3B8;
+    --error: #B42318;
+  }
+
+  html,
+  body,
+  .app-shell {
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  /* Navigation chrome keeps its outline but loses the dark fill. */
+  .app-header,
+  .app-nav,
+  input,
+  select,
+  .btn,
+  .tab {
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+    border: 1px solid #475569 !important;
+  }
+
+  .tab[aria-selected='true'] { border-color: #0F172A !important; font-weight: 700; }
+
+  /* Cards keep their boundary through a border instead of dark-on-dark contrast. */
+  .card {
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+    border: 1px solid #94A3B8 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .card h2 { break-after: avoid; page-break-after: avoid; }
+
+  /* Criterion A2: list rows must not split across printed pages. */
+  .list-item {
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+    border: 1px solid #CBD5E1 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  a { color: #0F172A !important; text-decoration: underline; }
+  .btn[disabled] { opacity: 1; }
+
+  /* Criterion A2: the four state badges must stay distinguishable without
+     relying on colour alone. StateBadge renders `class="badge <STATE>"` with
+     the state in upper case (src/ui/badges.jsx), so the selectors below are
+     the real class names — not .badge.verified / [data-status]. */
+  [class*='badge'] {
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+    padding: 2px 6px !important;
+  }
+
+  /* 1. VERIFIED: thick solid border */
+  .badge.VERIFIED {
+    border: 2px solid #0F172A !important;
+    font-weight: 700 !important;
+  }
+
+  /* 2. PENDING_VERIFICATION: dashed border, italic */
+  .badge.PENDING_VERIFICATION {
+    border: 1.5px dashed #334155 !important;
+    font-style: italic !important;
+  }
+
+  /* 3. ASSUMPTION: dotted border */
+  .badge.ASSUMPTION {
+    border: 1.5px dotted #475569 !important;
+  }
+
+  /* 4. DEMO_DATA: double border, upper case */
+  .badge.DEMO_DATA {
+    border: 3px double #475569 !important;
+    text-transform: uppercase !important;
+  }
+}
